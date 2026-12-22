@@ -40,6 +40,10 @@ export function ArticleCard({ article, profile, formatDate, isPinned, onPin, onU
     }
     setLoading(true);
     setExpanded(true);
+    import("@/lib/productAnalytics").then(({ trackProduct }) => {
+      const bucket = (article.site ?? "unknown").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
+      void trackProduct("news_article_opened", { source_bucket: bucket });
+    });
     try {
       const { data, error } = await supabase.functions.invoke("summarize-article", {
         body: { article, profile, mode: "single" },
@@ -73,7 +77,6 @@ export function ArticleCard({ article, profile, formatDate, isPinned, onPin, onU
           });
           import("@/lib/productAnalytics").then(({ trackProduct }) => {
             const bucket = (article.site ?? "unknown").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
-            void trackProduct("news_article_opened", { source_bucket: bucket });
             void trackProduct("original_source_opened", { source_bucket: bucket });
           });
         }}

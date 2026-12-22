@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type ProductEvent =
   | "session_started"
+  | "page_viewed"
+  | "ekon_message_sent"
   | "signup_completed"
   | "onboarding_started"
   | "onboarding_completed"
@@ -35,15 +37,20 @@ let sessionId: string | null = null;
 let userId: string | null = null;
 let started = false;
 
+const SESSION_KEY = "econology_product_session";
+const SESSION_STARTED_KEY = "econology_product_session_started";
+
 function genSession(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function getSessionId(): string {
   if (sessionId) return sessionId;
+  // One id per visit (tab): sessionStorage survives reloads and the sign-in
+  // redirect, and a new visit gets a new id.
   try {
-    sessionId = localStorage.getItem("econology_product_session") ?? genSession();
-    localStorage.setItem("econology_product_session", sessionId);
+    sessionId = sessionStorage.getItem(SESSION_KEY) ?? genSession();
+    sessionStorage.setItem(SESSION_KEY, sessionId);
   } catch {
     sessionId = genSession();
   }
@@ -53,6 +60,8 @@ function getSessionId(): string {
 /** Allow-listed keys per event. Anything else is dropped. */
 const ALLOWED_KEYS: Record<ProductEvent, readonly string[]> = {
   session_started: ["referrer_host"],
+  page_viewed: [],
+  ekon_message_sent: [],
   signup_completed: ["provider"],
   onboarding_started: [],
   onboarding_completed: ["goals_count", "topics_count"],
@@ -86,10 +95,40 @@ function sanitize(event: ProductEvent, props: SafeProps): SafeProps {
   return out;
 }
 
+const KNOWN_PATHS = new Set([
+  "/", "/login", "/signup", "/verify-email", "/privacy", "/terms", "/onboarding",
+  "/quiz", "/placement", "/dashboard", "/learn", "/market", "/investment", "/news",
+  "/ask", "/progress", "/settings", "/budget", "/videos", "/admin/launch-metrics",
+  "/admin/users",
+]);
+
+/**
+ * Reduce a pathname to its route, so page reports group cleanly and never
+ * carry ids, tokens or anything a visitor typed into the address bar.
+ */
+export function normalizePath(pathname: string): string {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (KNOWN_PATHS.has(path)) return path;
+  if (path.startsWith("/lesson/")) return "/lesson/:id";
+  if (path.startsWith("/tip/")) return "/tip/:id";
+  if (path.startsWith("/.lovable/")) return "/oauth";
+  return "/not-found";
+}
+
 function pagePath(): string | null {
   if (typeof window === "undefined") return null;
-  // Avoid capturing tokens/emails in query strings.
-  return window.location.pathname;
+  return normalizePath(window.location.pathname);
+}
+
+/** The signed-in user's id, so events fired before the auth listener runs still carry it. */
+async function currentUserId(): Promise<string | null> {
+  if (userId) return userId;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function newRequestId(): string {
@@ -103,21 +142,35 @@ export function setAnalyticsUser(id: string | null): void {
 export function newSession(): void {
   sessionId = genSession();
   try {
-    localStorage.setItem("econology_product_session", sessionId);
+    sessionStorage.setItem(SESSION_KEY, sessionId);
+    sessionStorage.setItem(SESSION_STARTED_KEY, sessionId);
   } catch {
     /* noop */
   }
 }
 
+let lastPageViewed: string | null = null;
+
+/** Record a page view once per navigation (called on every route change). */
+export function trackPageView(pathname: string): void {
+  const path = normalizePath(pathname);
+  // Admin screens are not part of the product's user flow.
+  if (path.startsWith("/admin/")) return;
+  if (path === lastPageViewed) return;
+  lastPageViewed = path;
+  void trackProduct("page_viewed", {}, path);
+}
+
 export async function trackProduct(
   event: ProductEvent,
-  props: SafeProps = {}
+  props: SafeProps = {},
+  path: string | null = pagePath()
 ): Promise<void> {
   const payload = {
-    user_id: userId,
+    user_id: await currentUserId(),
     session_id: getSessionId(),
     event_name: event,
-    page_path: pagePath(),
+    page_path: path,
     properties: sanitize(event, props),
     app_version: APP_VERSION,
   };
@@ -126,13 +179,15 @@ export async function trackProduct(
   }
   try {
     // Cast: generated types may lag. Table exists in DB.
-    await (
+    const { error } = await (
       supabase as unknown as {
         from: (t: string) => { insert: (v: unknown) => Promise<{ error: unknown }> };
       }
     )
       .from("product_events")
       .insert(payload);
+    // A rejected insert does not throw, so surface it instead of losing the event silently.
+    if (error) console.warn("[product] insert rejected", event, error);
   } catch (err) {
     if (import.meta.env.DEV) console.warn("[product] insert failed", err);
   }
@@ -145,7 +200,7 @@ export async function reportAppError(
   const e = err instanceof Error ? err : new Error(String(err));
   const requestId = newRequestId();
   const payload = {
-    user_id: userId,
+    user_id: await currentUserId(),
     session_id: getSessionId(),
     route: context.route ?? pagePath(),
     message: redact(e.message, 500),
@@ -183,7 +238,18 @@ export function initProductAnalytics(): void {
       return "";
     }
   })();
-  void trackProduct("session_started", { referrer_host: referrerHost });
+  // Once per visit, not once per page load.
+  const sid = getSessionId();
+  let alreadyStarted = false;
+  try {
+    alreadyStarted = sessionStorage.getItem(SESSION_STARTED_KEY) === sid;
+    sessionStorage.setItem(SESSION_STARTED_KEY, sid);
+  } catch {
+    /* noop */
+  }
+  if (!alreadyStarted) {
+    void trackProduct("session_started", { referrer_host: referrerHost });
+  }
 
   if (typeof window !== "undefined") {
     window.addEventListener("error", (e) => {

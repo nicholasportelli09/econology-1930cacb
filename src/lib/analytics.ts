@@ -158,7 +158,9 @@ export function identifyUser(userId: string, traits?: EventProps): void {
   } catch {
     /* noop */
   }
-  track("login_completed", { ...traits, userId });
+  // Runs on every auth event (token refresh, tab focus), so it only remembers
+  // the user; the sign-in itself is tracked once per visit by the auth provider.
+  void traits;
 }
 
 export function resetAnalytics(): void {

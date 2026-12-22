@@ -2,10 +2,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { trackPageView } from "@/lib/productAnalytics";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -34,6 +36,15 @@ import AdminUsers from "./pages/AdminUsers";
 
 const queryClient = new QueryClient();
 
+/** Records each page a visitor moves to, for the admin user-flow report. */
+const PageViewTracker = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    trackPageView(pathname);
+  }, [pathname]);
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -41,6 +52,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <PageViewTracker />
           <OfflineBanner />
           <main>
           <Routes>
@@ -57,8 +69,8 @@ const App = () => (
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
 
             {/* Legacy onboarding/quiz routes redirect into placement */}
-            <Route path="/onboarding" element={<Placement />} />
-            <Route path="/quiz" element={<Placement />} />
+            <Route path="/onboarding" element={<ProtectedRoute><Placement /></ProtectedRoute>} />
+            <Route path="/quiz" element={<ProtectedRoute><Placement /></ProtectedRoute>} />
 
             {/* Protected routes */}
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

@@ -6,7 +6,7 @@ import DailyLesson from "@/components/DailyLesson";
 import DailyPlan from "@/components/DailyPlan";
 import DashboardSummary from "@/components/DashboardSummary";
 import NewsInsightHero from "@/components/NewsInsightHero";
-import { hasSeenTour, startProductTour } from "@/lib/productTour";
+import { hasSeenTour, markTourSeen, startProductTour } from "@/lib/productTour";
 import {
   X,
   ArrowRight,
@@ -143,9 +143,17 @@ const Dashboard = () => {
   // Trigger product tour once for new users (after onboarding/quiz lands them here)
   useEffect(() => {
     if (hasSeenTour()) return;
+    // The tour is for new people only. An existing account opening the app on
+    // another device or browser must not be walked through it again.
+    const createdAt = user?.created_at ? new Date(user.created_at).getTime() : null;
+    if (createdAt !== null && Date.now() - createdAt > 3 * 24 * 60 * 60 * 1000) {
+      markTourSeen();
+      return;
+    }
     const t = setTimeout(() => startProductTour(), 600);
     return () => clearTimeout(t);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const dismissTip = useCallback(
     (id: string) => {

@@ -1,6 +1,7 @@
 import { Seo } from "@/components/Seo";
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ArrowRight, Sparkles, SkipForward, CheckCircle2, XCircle, MinusCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,6 +14,8 @@ import {
 } from "@/lib/literacy";
 import { DIMENSION_LABELS } from "@/data/conceptGraph";
 import { toast } from "@/hooks/use-toast";
+import { track } from "@/lib/analytics";
+import { trackProduct } from "@/lib/productAnalytics";
 
 const Placement = () => {
   const navigate = useNavigate();
@@ -21,6 +24,33 @@ const Placement = () => {
   const [answers, setAnswers] = useState<PlacementAnswers>({});
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<LiteracyProfile | null>(null);
+
+  const { pathname } = useLocation();
+  const userId = user?.id;
+
+  // /onboarding is where sign-up sends people. Someone who already finished
+  // the placement goes straight to the dashboard instead of redoing it;
+  // /placement is the deliberate retake and always shows the quiz.
+  useEffect(() => {
+    if (!userId || pathname === "/placement") return;
+    let cancelled = false;
+    void supabase
+      .from("literacy_profiles")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        if (data) {
+          localStorage.setItem("econology_placement_done", "true");
+          navigate("/dashboard", { replace: true });
+        } else {
+          track("onboarding_started");
+          void trackProduct("onboarding_started");
+        }
+      });
+    return () => { cancelled = true; };
+  }, [userId, pathname, navigate]);
 
   const total = PLACEMENT_QUESTIONS.length;
   const q = PLACEMENT_QUESTIONS[step];
@@ -44,11 +74,16 @@ const Placement = () => {
     try {
       const profile = scorePlacement(answers);
       await saveLiteracyProfile(user.id, profile);
-      // Clear legacy onboarding state so users start fresh.
-      localStorage.removeItem("econology_profile");
+      // Clear legacy quiz scores. The saved profile (name, goals, topics) stays:
+      // retaking the placement must not wipe what the person set in Settings.
       localStorage.removeItem("econology_quiz_score");
       localStorage.removeItem("econology_quiz_score_2");
       localStorage.setItem("econology_placement_done", "true");
+      const correct = profile.mastered.length;
+      track("placement_quiz_completed", { score: correct });
+      void trackProduct("placement_completed", {
+        score_bucket: correct <= 3 ? "low" : correct <= 6 ? "mid" : "high",
+      });
       setResults(profile);
     } catch (e) {
       console.error(e);
