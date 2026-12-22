@@ -1,14 +1,26 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EconologyLogo from "@/components/EconologyLogo";
 import logoSrc from "@/assets/econology-logo.png";
+import launchVideo from "@/assets/econology-launch.mp4.asset.json";
+import launchPoster from "@/assets/econology-launch-poster.jpg.asset.json";
 import FeatureCard from "@/components/FeatureCard";
 import { ArrowRight, Lightbulb, BookOpen, Newspaper, CheckCircle, BarChart3, Brain, LineChart } from "lucide-react";
 import { Sparkles, TrendingUp, MessageCircle, Flame, Trophy, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Seo } from "@/components/Seo";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+
+// The external custom-domain host does not serve Lovable's asset path.
+const launchAssetUrl = (path: string) => {
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host.endsWith(".lovable.app")
+    ? path
+    : new URL(path, "https://econology.lovable.app").href;
+};
 
 const Index = () => {
   const navigate = useNavigate();
@@ -17,6 +29,49 @@ const Index = () => {
   const ctaLabel = hasSession ? "Continue to Dashboard" : "Start Your Journey";
   const ctaTarget = hasSession ? "/dashboard" : "/signup";
   const secondaryCtaLabel = hasSession ? "Continue to Dashboard" : "Get Started — It's Free";
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const manuallyPaused = useRef(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoMuted, setVideoMuted] = useState(true);
+  const videoUrl = launchAssetUrl(launchVideo.url);
+  const posterUrl = launchAssetUrl(launchPoster.url);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // Load the original file only when the film enters the viewport.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
+      if (entry.isIntersecting) {
+        if (!video.getAttribute("src")) video.src = videoUrl;
+        if (!manuallyPaused.current) void video.play().catch(() => setVideoPlaying(false));
+      } else {
+        video.pause();
+      }
+    }, { threshold: 0.15 });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [videoUrl]);
+
+  const toggleVideo = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      manuallyPaused.current = false;
+      if (!video.getAttribute("src")) video.src = videoUrl;
+      void video.play().catch(() => setVideoPlaying(false));
+    } else {
+      manuallyPaused.current = true;
+      video.pause();
+    }
+  };
+
+  const toggleSound = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setVideoMuted(video.muted);
+  };
 
   const fadeUp = {
     hidden: { opacity: 0, y: 24 },
@@ -75,7 +130,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen relative overflow-hidden" style={{ background: "hsl(245 35% 96%)" }}>
-      <Seo title="Econology — The Science of Smart Money" description="Master money and markets with daily lessons, live market insights, AI-curated economic news, and an AI tutor built for students and young investors." path="/" type="website" jsonLd={{"@context":"https://schema.org","@type":"WebSite","name":"Econology","url":"https://www.econology.app/"}} />
+      <Seo title="Econology: The Science of Smart Money" description="Master money and markets with daily lessons, live market insights, AI-curated economic news, and an AI tutor built for students and young investors." path="/" type="website" jsonLd={{"@context":"https://schema.org","@type":"WebSite","name":"Econology","url":"https://www.econology.app/"}} />
 
       {/* Nav */}
       <nav className="relative z-10 flex items-center justify-between px-6 md:px-12 lg:px-20 py-5 w-full">
@@ -163,6 +218,14 @@ const Index = () => {
                 <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
               </motion.button>
 
+              <motion.a
+                variants={fadeUp}
+                href="/money-challenge.html?utm_source=money_challenge&utm_campaign=challenge_launch"
+                className="mt-4 text-sm font-semibold text-primary underline underline-offset-4"
+              >
+                Try the free 3-minute money challenge
+              </motion.a>
+
               {/* Mobile proof bubbles — prominent row below CTA */}
               <motion.div variants={fadeUp} className="mt-8 flex flex-wrap lg:hidden items-center justify-center gap-3 max-w-2xl">
                 {[
@@ -236,7 +299,7 @@ const Index = () => {
                     Compound interest, demystified
                   </div>
                   <div className="text-xs mb-4 leading-relaxed" style={{ color: "hsl(240 15% 45%)" }}>
-                    Why $50/month at 19 beats $200/month at 35.
+                    Why starting early gives your savings more time to grow.
                   </div>
                   <div className="flex items-center justify-between text-[11px] font-semibold">
                     <span className="flex items-center gap-1" style={{ color: "hsl(240 20% 40%)" }}>
@@ -293,10 +356,10 @@ const Index = () => {
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="inline-block max-w-full rounded-2xl rounded-tl-sm px-3 py-2 font-medium" style={{ background: "hsl(240 20% 94%)", color: "hsl(240 30% 25%)" }}>
-                      Should I open a Roth IRA at 18?
+                      How does compound interest work?
                     </div>
                     <div className="inline-block max-w-full rounded-2xl rounded-tr-sm px-3 py-2 ml-auto font-medium gradient-bg text-primary-foreground">
-                      Yes — tax-free growth for 47+ years. Start with $25/mo in a low-fee index fund.
+                      When you earn interest on past interest, your savings can grow faster over time.
                     </div>
                   </div>
                   <div className="mt-3 pt-3 border-t text-[11px] font-semibold" style={{ borderColor: "rgba(0,0,0,0.06)", color: "hsl(240 20% 40%)" }}>
@@ -306,6 +369,50 @@ const Index = () => {
               </div>
             </div>
           </motion.div>
+
+          <div className="relative mt-10 md:mt-14 w-full max-w-5xl mx-auto overflow-hidden">
+            <video
+              ref={videoRef}
+              aria-label="Econology launch film"
+              className="block w-full aspect-video object-contain"
+              width={1920}
+              height={1080}
+              autoPlay
+              muted={videoMuted}
+              loop
+              playsInline
+              preload="none"
+              poster={posterUrl}
+              onVolumeChange={() => setVideoMuted(videoRef.current?.muted ?? true)}
+              onPlaying={() => setVideoPlaying(true)}
+              onPause={() => setVideoPlaying(false)}
+            >
+              <a href={videoUrl}>Watch the Econology launch film</a>
+            </video>
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              className="rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-background"
+              onClick={toggleSound}
+              aria-label={videoMuted ? "Unmute film" : "Mute film"}
+              title={videoMuted ? "Unmute film" : "Mute film"}
+              aria-pressed={!videoMuted}
+            >
+              {videoMuted ? <VolumeX /> : <Volume2 />}
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              className="rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-background"
+              onClick={toggleVideo}
+              aria-label={videoPlaying ? "Pause film" : "Play film"}
+              title={videoPlaying ? "Pause film" : "Play film"}
+            >
+              {videoPlaying ? <Pause /> : <Play />}
+            </Button>
+            </div>
+          </div>
         </motion.div>
       </section>
 
@@ -393,7 +500,7 @@ const Index = () => {
               "Budgeting strategies that actually work",
               "How the stock market really works",
               "Building & protecting your credit score",
-              "Investing with as little as $50/month",
+              "Investing basics and regular saving",
               "Understanding economic news & trends",
               "Debt payoff strategies (avalanche vs snowball)",
               "Emergency fund & savings automation",
@@ -421,7 +528,7 @@ const Index = () => {
             Ready to take control of your finances?
           </h2>
           <p className="text-base mb-8" style={{ color: "hsl(240 15% 45%)" }}>
-            Join thousands of young adults building financial confidence — one day at a time.
+            Build your financial confidence — one day at a time.
           </p>
           <button
             onClick={() => navigate(ctaTarget)}

@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 import { identifyUser, resetAnalytics, track } from "@/lib/analytics";
 import { setAnalyticsUser, trackProduct, newSession } from "@/lib/productAnalytics";
+import { clearCampaign } from "@/lib/growthAttribution";
 
 interface AuthContextType {
   user: User | null;
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetAnalytics();
         setAnalyticsUser(null);
         newSession();
+        clearCampaign();
       }
       // Only flip loading off on the very first event to avoid re-showing the
       // full-screen loader (which causes a flicker) on subsequent token refreshes.

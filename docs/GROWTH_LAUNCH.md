@@ -1,6 +1,6 @@
 # Econology: direct acquisition test
 
-Prepared November 4, 2026. Proposed page: `/money-challenge.html`. Publish the page and check its production URL before using the launch copy below. These are drafts, not published posts.
+Prepared November 4, 2026. Proposed page: `/money-challenge.html`. Review the draft and check its production URL after explicit deployment approval before using the launch copy below. These are drafts, not published posts.
 
 ## First experiment
 
@@ -8,7 +8,7 @@ Offer a three-minute money challenge before asking people to create an account. 
 
 Run one LinkedIn launch post and one relevant public-community post where current rules explicitly permit a founder to share a free resource. Answer comments personally and disclose founder affiliation. Do not bulk-post, scrape private groups, message individual students, or imply moderator endorsement. Candidate public community: r/SideProject; eligibility and current rules must be checked at posting time. This is a usability/word-of-mouth test, not proof that its audience matches student learners.
 
-Use one channel-tagged challenge URL per post. URL tags alone do not implement analytics or establish attribution.
+Use one channel-tagged challenge URL per post. The draft now persists only an allow-listed campaign label in the same browser for up to 14 days and uses existing first-party product events. No raw answers or scores are transmitted.
 
 LinkedIn URL after deployment:
 https://www.econology.app/money-challenge.html?utm_source=linkedin&utm_medium=organic_social&utm_campaign=challenge_launch
@@ -53,15 +53,15 @@ I’m the founder. The challenge is free and requires no account.
 
 Primary outcome: new external accounts completing a real personalized lesson. Secondary: challenge completion, signup, and seven-day activity. Challenge completion is not a core lesson completion and must never increment or be presented as `first_lesson_completed`.
 
-This initial static page does not send analytics and does not save answers. UTM links identify intended campaign sources only; signup attribution persistence and event aggregation remain unimplemented. The existing metrics connection also remains unavailable. Do not claim measured channel conversions until those are working.
+This draft preserves the challenge URL as a Vite multipage entry. It submits coarse challenge interactions using existing RLS-protected product_events, never answers or scores. A registered source label is carried through signup, placement and actual lesson completion in the same browser. The existing metrics connector remains unavailable. Validate actual collection and admin access before claiming conversions.
 
-Before scaling, implement and verify separate `challenge_started`, `challenge_completed`, `challenge_share_clicked` and `challenge_signup_clicked` events, plus first-touch campaign persistence through signup, with the existing backend’s access and privacy controls. Do not treat opening a share sheet as a confirmed share, or a copied link as a referred user. Filter repeat visits and self-tests from outcome counts.
+Before scaling, verify `challenge_viewed`, `challenge_started`, `challenge_completed`, `challenge_share_clicked` and `challenge_signup_clicked` events, plus first-touch campaign persistence through both signup methods. See GROWTH_MEASUREMENT.md for the approved pilot protocol. Do not treat opening a share sheet as a confirmed share, or a copied link as a referred user. Filter repeat visits and self-tests from outcome counts.
 
 Initial learning target, not a forecast: 100 qualified visits, 30 challenge completions and 10 real first lessons over seven days. Fewer visits means insufficient distribution; visits without completions means examine the challenge; completions without real lessons means examine signup and activation. No paid spending until attribution and the core completion event work.
 
 ## Operational status
 
-- Public challenge: proposed in a GitHub branch, not verified deployed.
+- Public challenge: draft branch only; no production deployment authorized or performed.
 - Launch posts and video scripts: prepared, not posted.
 - Social publishing: requires a connected account; Metricool is an available option.
 - Community distribution: requires an authorized account and verified current posting rules.

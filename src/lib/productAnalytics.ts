@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { captureCampaign, getCampaign } from "./growthAttribution";
 
 /**
  * First-party launch analytics for Econology.
@@ -14,6 +15,12 @@ import { supabase } from "@/integrations/supabase/client";
 export type ProductEvent =
   | "session_started"
   | "signup_completed"
+  | "challenge_viewed"
+  | "challenge_started"
+  | "challenge_completed"
+  | "challenge_share_clicked"
+  | "challenge_signup_clicked"
+  | "first_lesson_completed"
   | "onboarding_started"
   | "onboarding_completed"
   | "placement_completed"
@@ -54,6 +61,12 @@ function getSessionId(): string {
 const ALLOWED_KEYS: Record<ProductEvent, readonly string[]> = {
   session_started: ["referrer_host"],
   signup_completed: ["provider"],
+  challenge_viewed: [],
+  challenge_started: [],
+  challenge_completed: [],
+  challenge_share_clicked: [],
+  challenge_signup_clicked: [],
+  first_lesson_completed: ["concept_id"],
   onboarding_started: [],
   onboarding_completed: ["goals_count", "topics_count"],
   placement_completed: ["score_bucket"],
@@ -113,12 +126,20 @@ export async function trackProduct(
   event: ProductEvent,
   props: SafeProps = {}
 ): Promise<void> {
+  const campaign = getCampaign();
+  const campaignEvents = new Set<ProductEvent>(["challenge_viewed", "challenge_started", "challenge_completed", "challenge_share_clicked", "challenge_signup_clicked", "signup_completed", "placement_completed", "lesson_started", "lesson_completed", "first_lesson_completed"]);
+  const properties = sanitize(event, props);
+  if (campaign && campaignEvents.has(event)) {
+    // Source is a bounded institutional identifier or a known channel, never free text.
+    properties.campaign_source = campaign.source;
+    properties.campaign_name = "challenge_launch";
+  }
   const payload = {
     user_id: userId,
     session_id: getSessionId(),
     event_name: event,
     page_path: pagePath(),
-    properties: sanitize(event, props),
+    properties,
     app_version: APP_VERSION,
   };
   if (import.meta.env.DEV) {
@@ -174,6 +195,7 @@ export async function reportAppError(
 export function initProductAnalytics(): void {
   if (started) return;
   started = true;
+  captureCampaign(window.location.search);
   getSessionId();
 
   const referrerHost = (() => {

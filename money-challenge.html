@@ -17,9 +17,13 @@
 <section id="intro"><span class="tag">Free • No account needed</span><h1>You know money.<br>But do you understand it?</h1><p class="muted">Six questions about interest, inflation and investing. Get an explanation after every answer, then challenge a friend.</p><div class="actions"><button id="start">Take the 3-minute challenge</button></div><p class="muted">This is a short learning exercise, not a financial qualification or an assessment against other people.</p></section>
 <section id="quiz" class="card" hidden aria-labelledby="question"><div class="tag" id="counter"></div><progress id="progress" max="6" value="0" aria-label="Questions answered"></progress><h2 id="question" tabindex="-1"></h2><div id="options" role="group" aria-labelledby="question"></div><div id="feedback" role="status" aria-live="polite"></div><div class="actions"><button id="next" hidden>Next question</button></div></section>
 <section id="result" class="card" hidden aria-labelledby="result-title"><span class="tag">Challenge complete</span><h2 id="result-title" tabindex="-1">Your money challenge score</h2><div class="score" id="score"></div><p id="summary"></p><p>Keep building your understanding with Econology’s free personalized money and markets lessons.</p><div class="actions"><a class="button" id="signup" href="/signup?utm_source=money_challenge&utm_medium=owned&utm_campaign=challenge_launch">Continue with free lessons</a><button id="share" class="secondary">Challenge a friend</button><button id="restart" class="secondary">Try again</button></div><p id="status" role="status" aria-live="polite"></p></section>
-<footer>Educational content only. This challenge does not give investment advice. Your answers stay in this page and are not submitted to a server. No email is required to play.</footer>
+<footer>Educational content only. This challenge does not give investment advice. Your answers and score stay in this page unless you choose to share your score. We count anonymous challenge interactions for product improvement; <a href="/privacy">privacy notice</a>. No email is required to play.</footer>
 </main>
-<script>
+<script type="module">
+import { trackProduct } from './src/lib/productAnalytics.ts';
+import { captureCampaign, getCampaign } from './src/lib/growthAttribution.ts';
+captureCampaign(location.search) ?? captureCampaign("?utm_source=money_challenge&utm_campaign=challenge_launch");
+void trackProduct('challenge_viewed');
 const questions = [
  {q:'You save 100 at 5% annual interest, compounded yearly. After two years, how much do you have?',a:['105','110','110.25'],correct:2,why:'Year one: 100 × 1.05 = 105. Year two: 105 × 1.05 = 110.25. You earn interest on the first year’s interest too.'},
  {q:'Your savings earn 3% in a year, while prices rise 5%. What happens to your purchasing power?',a:['It increases','It decreases','It stays the same'],correct:1,why:'Your money grows more slowly than prices. Real return = 1.03 ÷ 1.05 − 1, about −1.9%. You have more money, but it buys less.'},
@@ -30,11 +34,25 @@ const questions = [
 ];
 let index=0,score=0,answered=false;
 const el=id=>document.getElementById(id);
+const campaign = getCampaign();
+if (campaign) {
+  const url = new URL('/signup', location.origin);
+  url.searchParams.set('utm_source', campaign.source);
+  url.searchParams.set('utm_campaign', 'challenge_launch');
+  el('signup').href = url.pathname + url.search;
+}
 function showQuestion(){answered=false;el('counter').textContent=`Question ${index+1} of ${questions.length}`;el('progress').value=index;el('question').textContent=questions[index].q;el('feedback').textContent='';el('next').hidden=true;el('options').replaceChildren();questions[index].a.forEach((text,i)=>{const b=document.createElement('button');b.className='option';b.textContent=text;b.addEventListener('click',()=>answer(i));el('options').appendChild(b)});el('question').focus()}
 function answer(choice){if(answered)return;answered=true;const q=questions[index];if(choice===q.correct)score++;[...el('options').children].forEach((button,i)=>{button.disabled=true;if(i===q.correct)button.classList.add('correct');else if(i===choice)button.classList.add('wrong')});el('progress').value=index+1;el('feedback').textContent=(choice===q.correct?'Correct. ':'Not quite. ')+q.why;el('next').textContent=index===questions.length-1?'See my results':'Next question';el('next').hidden=false;el('next').focus()}
-function start(){index=0;score=0;el('intro').hidden=true;el('result').hidden=true;el('quiz').hidden=false;el('status').textContent='';showQuestion()}
+function start(){void trackProduct("challenge_started");index=0;score=0;el('intro').hidden=true;el('result').hidden=true;el('quiz').hidden=false;el('status').textContent='';showQuestion()}
 el('start').addEventListener('click',start);el('restart').addEventListener('click',start);
-el('next').addEventListener('click',()=>{if(!answered)return;if(++index<questions.length){showQuestion();return}el('quiz').hidden=true;el('result').hidden=false;el('score').textContent=`${score} / ${questions.length}`;el('summary').textContent=score===6?'Six out of six. Nice work. See how a friend gets on.':'You have worked through six useful money concepts. Revisit any surprises, or keep learning below.';el('result-title').focus()});
-el('share').addEventListener('click',async()=>{const url=new URL('/money-challenge.html',location.origin);url.searchParams.set('utm_source','friend_share');url.searchParams.set('utm_medium','referral');url.searchParams.set('utm_campaign','challenge_launch');const text=`I scored ${score}/6 on Econology’s money challenge. Can you beat me?`;try{if(navigator.share){await navigator.share({title:'The money challenge',text,url:url.href});el('status').textContent='Share sheet opened.'}else if(navigator.clipboard){await navigator.clipboard.writeText(`${text} ${url.href}`);el('status').textContent='Challenge link copied.'}else{el('status').textContent=`Share this link: ${url.href}`}}catch(error){if(error.name!=='AbortError')el('status').textContent=`Share this link: ${url.href}`}});
+el('next').addEventListener('click',()=>{if(!answered)return;if(++index<questions.length){showQuestion();return}void trackProduct("challenge_completed");el('quiz').hidden=true;el('result').hidden=false;el('score').textContent=`${score} / ${questions.length}`;el('summary').textContent=score===6?'Six out of six. Nice work. See how a friend gets on.':'You have worked through six useful money concepts. Revisit any surprises, or keep learning below.';el('result-title').focus()});
+el('signup').addEventListener('click',async(event)=>{
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) { void trackProduct("challenge_signup_clicked"); return; }
+    event.preventDefault();
+    const href=el('signup').href;
+    await Promise.race([trackProduct("challenge_signup_clicked"), new Promise(resolve=>setTimeout(resolve,450))]);
+    location.assign(href);
+});
+el('share').addEventListener('click',async()=>{void trackProduct("challenge_share_clicked");const url=new URL('/money-challenge.html',location.origin);url.searchParams.set('utm_source','friend_share');url.searchParams.set('utm_medium','referral');url.searchParams.set('utm_campaign','challenge_launch');const text=`I scored ${score}/6 on Econology’s money challenge. Can you beat me?`;try{if(navigator.share){await navigator.share({title:'The money challenge',text,url:url.href});el('status').textContent='Share sheet opened.'}else if(navigator.clipboard){await navigator.clipboard.writeText(`${text} ${url.href}`);el('status').textContent='Challenge link copied.'}else{el('status').textContent=`Share this link: ${url.href}`}}catch(error){if(error.name!=='AbortError')el('status').textContent=`Share this link: ${url.href}`}});
 </script>
 </body></html>
