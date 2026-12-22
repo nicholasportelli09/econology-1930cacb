@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { type YouTubeCreator, DEFAULT_CREATORS, getCreators, saveCreators } from "@/data/youtubeCreators";
 import { resetTour, startProductTour } from "@/lib/productTour";
+import { saveProfileToCloud } from "@/lib/profileSync";
 import { Seo } from "@/components/Seo";
 
 function getProfile(): UserProfile {
@@ -72,6 +73,8 @@ const Settings = () => {
 
   const saveProfile = () => {
     localStorage.setItem("econology_profile", JSON.stringify(profile));
+    // Keep a copy on the account so it is there on other devices too.
+    if (user) void saveProfileToCloud(user.id, profile);
     toast({ title: "Profile saved!", description: "Your preferences have been updated." });
   };
 
@@ -418,7 +421,7 @@ const Settings = () => {
 
           <Button
             variant="outline"
-            onClick={() => navigate("/quiz")}
+            onClick={() => navigate("/placement")}
             className="w-full"
           >
             Retake Quiz

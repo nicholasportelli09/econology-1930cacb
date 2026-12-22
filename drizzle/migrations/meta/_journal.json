@@ -22,6 +22,13 @@
       "when": 1789673478945,
       "tag": "0002_admin_list_users_rpc_typefix",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797944561356,
+      "tag": "0003_launch_metrics_user_flow",
+      "breakpoints": true
     }
   ]
 }

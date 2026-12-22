@@ -20,9 +20,11 @@
 <footer>Educational content only. This challenge does not give investment advice. Your answers and score stay in this page unless you choose to share your score. We count anonymous challenge interactions for product improvement; <a href="/privacy">privacy notice</a>. No email is required to play.</footer>
 </main>
 <script type="module">
-import { trackProduct } from './src/lib/productAnalytics.ts';
+import { trackProduct, initProductAnalytics, trackPageView } from './src/lib/productAnalytics.ts';
 import { captureCampaign, getCampaign } from './src/lib/growthAttribution.ts';
 captureCampaign(location.search) ?? captureCampaign("?utm_source=money_challenge&utm_campaign=challenge_launch");
+initProductAnalytics();
+trackPageView(location.pathname);
 void trackProduct('challenge_viewed');
 const questions = [
  {q:'You save 100 at 5% annual interest, compounded yearly. After two years, how much do you have?',a:['105','110','110.25'],correct:2,why:'Year one: 100 × 1.05 = 105. Year two: 105 × 1.05 = 110.25. You earn interest on the first year’s interest too.'},

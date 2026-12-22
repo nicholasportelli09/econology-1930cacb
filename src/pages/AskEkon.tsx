@@ -148,6 +148,8 @@ export default function AskEkon() {
     setMessages(updatedMessages);
     setInput("");
     setIsLoading(true);
+    // Usage only: the message text is never recorded.
+    void import("@/lib/productAnalytics").then(({ trackProduct }) => trackProduct("ekon_message_sent"));
 
     let assistantSoFar = "";
     const upsert = (chunk: string) => {

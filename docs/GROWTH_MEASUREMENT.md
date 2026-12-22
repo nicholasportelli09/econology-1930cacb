@@ -3,6 +3,8 @@ Use the existing `product_events` stream. Approved source labels: linkedin, side
 
 Example: /money-challenge.html?utm_source=nust&utm_campaign=challenge_launch
 
+Both the current product stream and legacy analytics are disabled outside the official public domains (www.econology.app and econology.app); preview and local browsing therefore do not add production events. Never create real test accounts or save real lesson records in preview.
+
 First-touch source is stored in the same browser for 14 days. Signing out clears it; different devices/storage-disabled sessions might not attribute. Repeated interactions are deduplicated by session in challenge reporting, and authenticated signups/lessons by user. Treat client telemetry as estimates, not certified enrolment; validate new users against auth users before reporting. Source labels cannot be trusted as proof of institutional distribution. Do not infer a completed share from share-click. Do not use challenge completions as real lesson completions.
 
 ## Minimal read-only aggregate query for the existing dashboard/SQL editor

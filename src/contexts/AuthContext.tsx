@@ -4,6 +4,7 @@ import type { User, Session } from "@supabase/supabase-js";
 import { identifyUser, resetAnalytics, track } from "@/lib/analytics";
 import { setAnalyticsUser, trackProduct, newSession } from "@/lib/productAnalytics";
 import { clearCampaign } from "@/lib/growthAttribution";
+import { restoreProfileFromCloud, storeProfileLocally } from "@/lib/profileSync";
 
 interface AuthContextType {
   user: User | null;
@@ -25,6 +26,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isInitialLoad = true;
     let mounted = true;
+
+    // End the first full-screen load once. A signed-in person on a browser
+    // with no saved profile gets it restored from their account first, so the
+    // app opens with their name and preferences instead of the defaults.
+    const finishInitialLoad = (u: User | null) => {
+      if (!isInitialLoad) return;
+      isInitialLoad = false;
+      if (!u) {
+        setLoading(false);
+        return;
+      }
+      void restoreProfileFromCloud(u.id).finally(() => {
+        if (mounted) setLoading(false);
+      });
+    };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
@@ -49,10 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // Only flip loading off on the very first event to avoid re-showing the
       // full-screen loader (which causes a flicker) on subsequent token refreshes.
-      if (isInitialLoad) {
-        setLoading(false);
-        isInitialLoad = false;
-      }
+      finishInitialLoad(session?.user ?? null);
 
       // Soft-redirect on fresh sign-in from auth pages only.
       if (event === "SIGNED_IN" && session?.user) {
@@ -69,13 +82,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             (u.app_metadata as { provider?: string } | undefined)?.provider ||
             (u.identities?.[0] as { provider?: string } | undefined)?.provider ||
             "email";
-          track("login_completed", { userId: u.id, provider, fresh: isFresh });
-          if (isFresh) {
-            track("signup_completed", { userId: u.id, provider });
-            void trackProduct("signup_completed", { provider });
+          // SIGNED_IN also fires on token refresh and tab focus: count one
+          // sign-in per visit and one sign-up per account.
+          const loginKey = `econology_login_tracked_${u.id}`;
+          if (!sessionStorage.getItem(loginKey)) {
+            sessionStorage.setItem(loginKey, "1");
+            track("login_completed", { userId: u.id, provider, fresh: isFresh });
           }
           if (isFresh && !localStorage.getItem(guardKey)) {
             localStorage.setItem(guardKey, "1");
+            track("signup_completed", { userId: u.id, provider });
+            void trackProduct("signup_completed", { provider });
             // Fire-and-forget — don't block the redirect.
             supabase.functions
               .invoke("send-transactional-email", {
@@ -124,12 +141,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Query literacy_profiles to see if they've completed placement before.
             supabase
               .from("literacy_profiles")
-              .select("user_id")
+              .select("user_id, onboarding")
               .eq("user_id", session.user.id)
               .maybeSingle()
               .then(({ data }) => {
                 if (data) {
                   localStorage.setItem("econology_placement_done", "true");
+                  if (data.onboarding) storeProfileLocally(data.onboarding);
                   redirect("/dashboard");
                 } else {
                   redirect("/onboarding");
@@ -144,8 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       setSession(session);
       setUser(session?.user ?? null);
-      setLoading(false);
-      isInitialLoad = false;
+      finishInitialLoad(session?.user ?? null);
     });
 
     return () => {
