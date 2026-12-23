@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { safeNextPath } from "@/lib/safeNextPath";
 import logoSrc from "@/assets/econology-logo.png";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export default function Signup() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get("next");
-  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  const nextPath = safeNextPath(rawNext);
   // A visitor coming from the money challenge already has a lesson waiting.
   const nextLesson = nextPath?.startsWith("/lesson/") ? CONCEPT_BY_ID[nextPath.slice("/lesson/".length)] : undefined;
   const [name, setName] = useState("");

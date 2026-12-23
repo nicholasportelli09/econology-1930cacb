@@ -22,7 +22,7 @@ https://www.econology.app/challenge?utm_source=sideproject&utm_medium=community&
 
 Before posting, open the live page to see which year is running that week. These drafts quote no figures; a post that adds one must take it from that week's year.
 
-It's January. You have some money, a credit card balance and a year you can't see coming. Rates move, share prices swing, and in September a cost turns up that you didn't plan for.
+It's January. You have some money, a credit card balance and a year you can't see coming. The central bank sets rates, share prices swing, and in September a cost turns up that you didn't plan for.
 
 What do you do with the money?
 

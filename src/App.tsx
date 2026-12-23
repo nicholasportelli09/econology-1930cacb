@@ -2,7 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
@@ -35,7 +36,7 @@ import AdminLaunchMetrics from "./pages/AdminLaunchMetrics";
 import AdminUsers from "./pages/AdminUsers";
 
 // Loaded on demand so the public challenge adds nothing to the landing page's bundle.
-const Challenge = lazy(() => import("./pages/Challenge"));
+const Challenge = lazyWithReload(() => import("./pages/Challenge"));
 
 const queryClient = new QueryClient();
 

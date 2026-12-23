@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { safeNextPath } from "@/lib/safeNextPath";
 import EconologyLogo from "@/components/EconologyLogo";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -15,7 +16,7 @@ export default function VerifyEmail() {
   const email = searchParams.get("email") || "";
   const rawNext = searchParams.get("next");
   // Same-site paths only, so a crafted link cannot send a new account elsewhere.
-  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  const nextPath = safeNextPath(rawNext);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -23,12 +24,17 @@ export default function VerifyEmail() {
   const handleVerify = async () => {
     if (code.length !== 6) return;
     setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({
-      email,
-      token: code,
-      type: "email",
-    });
-    setLoading(false);
+    let error;
+    try {
+      ({ error } = await supabase.auth.verifyOtp({
+        email,
+        token: code,
+        type: "email",
+      }));
+    } finally {
+      // Clear the spinner even when verification throws instead of returning an error.
+      setLoading(false);
+    }
     if (error) {
       toast({ title: "Verification failed", description: error.message, variant: "destructive" });
     } else {

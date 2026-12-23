@@ -70,12 +70,22 @@ describe("challenge weeks", () => {
     expect(resolveWeek("", new Date("2026-12-01T00:00:00Z")).index).toBe(FIRST_WEEK);
   });
 
-  it("counts down to the next Monday without rounding up", () => {
-    expect(timeUntilNextWeek(new Date("2026-12-21T00:00:00Z"))).toBe("in 7 days");
-    expect(timeUntilNextWeek(new Date("2026-12-23T12:00:00Z"))).toBe("in 4 days");
-    expect(timeUntilNextWeek(new Date("2026-12-26T12:00:00Z"))).toBe("in 36 hours");
-    expect(timeUntilNextWeek(new Date("2026-12-27T23:00:00Z"))).toBe("in 1 hour");
-    expect(timeUntilNextWeek(new Date("2026-12-27T23:30:00Z"))).toBe("in less than an hour");
+  it("counts down to the next Monday in the visitor's own days, and in hours when close", () => {
+    const utc = () => 0;
+    const zurich = () => -60;
+    const newYork = () => 300;
+    const at = (iso: string, zone: () => number) => timeUntilNextWeek(new Date(iso), zone);
+    expect(at("2026-12-21T00:00:00Z", utc)).toBe("in 7 days");
+    expect(at("2026-12-23T12:00:00Z", utc)).toBe("in 5 days");
+    // Monday 09:00 in Zurich: next week's year starts next Monday at 01:00.
+    expect(at("2026-12-28T08:00:00Z", zurich)).toBe("in 7 days");
+    // Wednesday 07:00 in New York: it starts Sunday at 19:00 there.
+    expect(at("2026-12-23T12:00:00Z", newYork)).toBe("in 4 days");
+    // Friday just after midnight: three calendar days, though under three full days.
+    expect(at("2027-01-01T00:00:01Z", utc)).toBe("in 3 days");
+    expect(at("2026-12-26T12:00:00Z", utc)).toBe("in 36 hours");
+    expect(at("2026-12-27T23:00:00Z", newYork)).toBe("in 1 hour");
+    expect(at("2026-12-27T23:30:00Z", zurich)).toBe("in less than an hour");
   });
 });
 

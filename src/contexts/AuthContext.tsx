@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { routePath, safeNextPath } from "@/lib/safeNextPath";
 import type { User, Session } from "@supabase/supabase-js";
 import { identifyUser, resetAnalytics, track } from "@/lib/analytics";
 import { setAnalyticsUser, trackProduct, newSession } from "@/lib/productAnalytics";
@@ -112,13 +113,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn("signup notify error", err);
         }
 
-        const currentPath = window.location.pathname;
+        // Match the page the way the router does, so /Verify-Email counts as /verify-email.
+        const currentPath = routePath(window.location.pathname);
         if (currentPath === "/login" || currentPath === "/signup" || currentPath === "/verify-email") {
           // Preserve ?next=<relative path> so OAuth consent (or other
           // deep links) can round-trip through sign-in.
           const params = new URLSearchParams(window.location.search);
           const rawNext = params.get("next");
-          const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+          const safeNext = safeNextPath(rawNext);
 
           // Determine whether this returning user has already completed the
           // placement/onboarding. Check the DB (source of truth) so we don't

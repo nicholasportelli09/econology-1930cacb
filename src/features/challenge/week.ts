@@ -48,19 +48,26 @@ export function resolveWeek(search: string, now: Date, allowFuture = false): Cha
 
 const HOUR_MS = 3_600_000;
 
+/** Minutes from local time to UTC at a moment, as Date#getTimezoneOffset gives them. */
+export type OffsetAt = (ms: number) => number;
+const localOffset: OffsetAt = (ms) => new Date(ms).getTimezoneOffset();
+
 /**
- * When the next challenge week starts, as a duration ("in 4 days", "in 9 hours") so it reads true in
- * every time zone; a calendar word such as "tomorrow" would depend on where the visitor is.
+ * When the next challenge week starts, as the visitor would count it: hours when it is under two
+ * days away, otherwise days on their own calendar ("in 5 days" on a Wednesday in Zurich, where the
+ * new year starts Monday at 01:00). No "tomorrow": under two days the hours are exact everywhere.
  */
-export function timeUntilNextWeek(now: Date): string {
+export function timeUntilNextWeek(now: Date, offsetAt: OffsetAt = localOffset): string {
   const next = Math.max(FIRST_WEEK, weekIndexOf(now)) + 1;
-  const left = (next * 7 - 3) * DAY_MS - now.getTime();
+  const start = (next * 7 - 3) * DAY_MS;
+  const left = start - now.getTime();
   if (left < HOUR_MS) return "in less than an hour";
   if (left < 2 * DAY_MS) {
     const hours = Math.floor(left / HOUR_MS);
     return `in ${hours} hour${hours === 1 ? "" : "s"}`;
   }
-  return `in ${Math.floor(left / DAY_MS)} days`;
+  const calendarDay = (ms: number): number => Math.floor((ms - offsetAt(ms) * 60_000) / DAY_MS);
+  return `in ${calendarDay(start) - calendarDay(now.getTime())} days`;
 }
 
 /** "21 December" for a week's Monday. */
