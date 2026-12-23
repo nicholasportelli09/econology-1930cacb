@@ -130,9 +130,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             !!localStorage.getItem("econology_profile") ||
             localStorage.getItem("econology_placement_done") === "true";
 
+          // Move on only after React has stored the signed-in user. A protected page drawn before
+          // that sees no user and sends the visitor straight back to /login, leaving them there.
           const redirect = (target: string) => {
-            window.history.replaceState({}, "", target);
-            window.dispatchEvent(new PopStateEvent("popstate"));
+            window.setTimeout(() => {
+              window.history.replaceState({}, "", target);
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }, 0);
           };
 
           if (safeNext) {

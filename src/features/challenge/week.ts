@@ -67,7 +67,8 @@ export function timeUntilNextWeek(now: Date, offsetAt: OffsetAt = localOffset): 
     return `in ${hours} hour${hours === 1 ? "" : "s"}`;
   }
   const calendarDay = (ms: number): number => Math.floor((ms - offsetAt(ms) * 60_000) / DAY_MS);
-  return `in ${calendarDay(start) - calendarDay(now.getTime())} days`;
+  // At least two: a time-zone change can put two full days across a single calendar day.
+  return `in ${Math.max(2, calendarDay(start) - calendarDay(now.getTime()))} days`;
 }
 
 /** "21 December" for a week's Monday. */
