@@ -13,6 +13,9 @@ export default function VerifyEmail() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const email = searchParams.get("email") || "";
+  const rawNext = searchParams.get("next");
+  // Same-site paths only, so a crafted link cannot send a new account elsewhere.
+  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -30,7 +33,7 @@ export default function VerifyEmail() {
       toast({ title: "Verification failed", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Email verified!", description: "Welcome to Econology." });
-      navigate("/onboarding");
+      navigate(nextPath ?? "/onboarding");
     }
   };
 

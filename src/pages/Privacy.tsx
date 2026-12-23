@@ -83,7 +83,7 @@ export default function Privacy() {
           <li>
             <strong>Product analytics.</strong> We record aggregated event data such as page
             views, feature interactions, signup funnels, lesson completions, and error events
-            tied to your account id or an anonymous browser session. The public money challenge records basic interaction events and a campaign label for up to 14 days in browser storage. Its answers and score are not submitted. This helps us improve the product and diagnose issues.
+            tied to your account id or an anonymous browser session. The public money challenge records basic interaction events (opened, started, finished, share and sign-up clicks) and keeps a campaign label for up to 14 days in browser storage. Your decisions and results stay in your browser and are not submitted. This helps us improve the product and diagnose issues.
           </li>
           <li>
             <strong>Basic technical data.</strong> IP address at request time, user agent, and

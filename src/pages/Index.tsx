@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import EconologyLogo from "@/components/EconologyLogo";
@@ -218,13 +218,20 @@ const Index = () => {
                 <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
               </motion.button>
 
-              <motion.a
-                variants={fadeUp}
-                href="/money-challenge.html?utm_source=money_challenge&utm_campaign=challenge_launch"
-                className="mt-4 text-sm font-semibold text-primary underline underline-offset-4"
-              >
-                Try the free 3-minute money challenge
-              </motion.a>
+              <motion.div variants={fadeUp} className="mt-4 max-w-full">
+                <Link
+                  to="/challenge?utm_source=money_challenge&utm_campaign=challenge_launch"
+                  className="group inline-flex max-w-full items-center gap-2.5 rounded-full border border-[hsl(240_20%_90%)] bg-white/85 py-1.5 pl-1.5 pr-4 text-sm font-semibold card-shadow transition-all hover:-translate-y-0.5 hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  style={{ color: "hsl(240 30% 25%)" }}
+                >
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full gradient-bg px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">
+                    <TrendingUp size={12} aria-hidden />
+                    <span className="hidden sm:inline">Rate Shock</span>
+                  </span>
+                  <span>Play the 3-minute money challenge</span>
+                  <ArrowRight size={14} aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </motion.div>
 
               {/* Mobile proof bubbles — prominent row below CTA */}
               <motion.div variants={fadeUp} className="mt-8 flex flex-wrap lg:hidden items-center justify-center gap-3 max-w-2xl">

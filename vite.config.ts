@@ -16,7 +16,8 @@ export default defineConfig(() => ({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, "./index.html"),
-        challenge: path.resolve(__dirname, "./money-challenge.html"),
+        // Same app, but with the challenge's own title and share preview for link crawlers.
+        challenge: path.resolve(__dirname, "./challenge.html"),
       },
     },
   },

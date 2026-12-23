@@ -113,7 +113,7 @@ const KNOWN_PATHS = new Set([
   "/", "/login", "/signup", "/verify-email", "/privacy", "/terms", "/onboarding",
   "/quiz", "/placement", "/dashboard", "/learn", "/market", "/investment", "/news",
   "/ask", "/progress", "/settings", "/budget", "/videos", "/admin/launch-metrics",
-  "/admin/users", "/money-challenge.html",
+  "/admin/users", "/challenge", "/money-challenge.html",
 ]);
 
 /**

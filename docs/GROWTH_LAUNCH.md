@@ -1,59 +1,59 @@
 # Econology: direct acquisition test
 
-Prepared November 4, 2026. Proposed page: `/money-challenge.html`. Review the draft and check its production URL after explicit deployment approval before using the launch copy below. These are drafts, not published posts.
+Prepared November 4, 2026; challenge redesigned December 23, 2026. Proposed page: `/challenge` ("Rate Shock"). Review the draft and check its production URL after explicit deployment approval before using the launch copy below. These are drafts, not published posts.
 
 ## First experiment
 
-Offer a three-minute money challenge before asking people to create an account. Six questions include explanations; the score can be shared with a friend. Continue into the existing free signup flow after the result. No ambassadors, paid ads, or school adoption claims.
+Offer a three-minute money challenge before asking people to create an account. Rate Shock is one illustrative year: the visitor starts with $3,000 in a 0% current account and a $1,200 credit card balance, then makes four decisions (split the money in January, react to a rate rise in April, a 15% share slide in July and a $600 bill in September). Every consequence is computed from their own choices and shown in their own numbers, in January dollars after inflation. The result names the costliest mistake, opens the matching first lesson from the curriculum, and can be shared with a friend. No ambassadors, paid ads, or school adoption claims.
 
 Run one LinkedIn launch post and one relevant public-community post where current rules explicitly permit a founder to share a free resource. Answer comments personally and disclose founder affiliation. Do not bulk-post, scrape private groups, message individual students, or imply moderator endorsement. Candidate public community: r/SideProject; eligibility and current rules must be checked at posting time. This is a usability/word-of-mouth test, not proof that its audience matches student learners.
 
-Use one channel-tagged challenge URL per post. The draft now persists only an allow-listed campaign label in the same browser for up to 14 days and uses existing first-party product events. No raw answers or scores are transmitted.
+Use one channel-tagged challenge URL per post. The page persists only an allow-listed campaign label in the same browser for up to 14 days and uses existing first-party product events. No decisions, results or scores are transmitted.
 
 LinkedIn URL after deployment:
-https://www.econology.app/money-challenge.html?utm_source=linkedin&utm_medium=organic_social&utm_campaign=challenge_launch
+https://www.econology.app/challenge?utm_source=linkedin&utm_medium=organic_social&utm_campaign=challenge_launch
 
 Community URL after deployment:
-https://www.econology.app/money-challenge.html?utm_source=sideproject&utm_medium=community&utm_campaign=challenge_launch
+https://www.econology.app/challenge?utm_source=sideproject&utm_medium=community&utm_campaign=challenge_launch
 
 ## LinkedIn launch draft
 
-You lose 50% on an investment. How much do you need to gain to break even?
+It's January. You have $3,000 and a $1,200 credit card balance. This year prices rise, the central bank raises rates twice, shares fall 15%, and a $600 bill turns up in September.
 
-It’s 100%. Questions like this are why I built Econology: learning about money should feel useful before it feels complicated.
+What do you do with the money?
 
-I’ve put together a free three-minute money challenge covering inflation, compound interest and investing. Six questions, explanations after each answer, and no account needed.
+I built Rate Shock, a free three-minute challenge on Econology. You make four decisions and watch the year play out in your own numbers: what the card really cost, what inflation took from idle cash, and what selling during a slide does. At the end it opens the lesson that matches the mistake you actually made. No account needed to play.
 
-Try it, then send it to a friend and compare scores:
+Try it, then send it to a friend and compare how you each finished:
 [Insert the verified live LinkedIn challenge URL]
 
-I’m the founder, and I’d appreciate specific feedback: which explanation was useful, and where did you get stuck?
+I'm the founder, and I'd appreciate specific feedback: which moment changed your mind, and where did you get stuck?
 
 ## Public-community draft
 
-Title: I built a free money challenge you can try without signing up
+Title: I built a free three-minute money game you can play without signing up
 
-I’m a high school student building Econology, a free money-and-markets learning app. I’ve been asking educators to share it, but that leaves a lot of steps between hearing about it and actually learning something.
+I'm a high school student building Econology, a free money-and-markets learning app. I've been asking educators to share it, but that leaves a lot of steps between hearing about it and actually learning something.
 
-So I built a six-question public challenge. It explains each answer before asking you to create an account. It covers things like why a 50% loss needs a 100% recovery, and why two 20% discounts don’t add up to 40%.
+So I built Rate Shock: one illustrative year with rising rates, a share-price slide and a surprise bill. You make four decisions, see what each one did to your money after inflation, and get pointed to the one lesson that fits your biggest mistake. It's an illustration to learn from, not a forecast or advice.
 
-I’d value feedback on the experience: does it teach something useful, and does the next step feel clear?
+I'd value feedback on the experience: does it teach something useful, and does the next step feel clear?
 
 [Insert the verified live community challenge URL]
 
-I’m the founder. The challenge is free and requires no account.
+I'm the founder. The challenge is free and requires no account.
 
 ## Two short-video scripts
 
-1. “Your investment falls 50%. Is a 50% gain enough to recover? No. 100 becomes 50, then a 50% gain takes it to 75. You need a 100% gain to get back to 100. I built six short questions like this into Econology’s free money challenge. Try it before creating an account.”
+1. "You have $3,000 and a credit card charging 21%. Rates are about to rise. Pay off the card, save, or invest? In Rate Shock's year, clearing the card in January was worth about $280 by December compared with changing nothing. It's one illustrative year, not a forecast. Play it free on Econology before creating an account."
 
-2. “A shop takes 20% off, then another 20% off. That’s not 40% off. Start at 100: first you pay 80, then 64. The total discount is 36%. The base changes. Try the free Econology money challenge for five more questions.”
+2. "Shares fall 15% in six months. Do you sell? In Rate Shock, a balanced player who sells at the low ends the year about $210 behind one who holds, because the fund recovers by December. That's one illustrative year, and real markets keep no schedule. Play the free three-minute year on Econology."
 
 ## Measurement and decision
 
 Primary outcome: new external accounts completing a real personalized lesson. Secondary: challenge completion, signup, and seven-day activity. Challenge completion is not a core lesson completion and must never increment or be presented as `first_lesson_completed`.
 
-This draft preserves the challenge URL as a Vite multipage entry. It submits coarse challenge interactions using existing RLS-protected product_events, never answers or scores. A registered source label is carried through signup, placement and actual lesson completion in the same browser. The existing metrics connector remains unavailable. Validate actual collection and admin access before claiming conversions.
+The challenge is a route in the main app (`/challenge`, lazy-loaded). A small multipage entry, `challenge.html`, carries its own title and share preview for link crawlers on Vercel; `/money-challenge.html` links redirect to `/challenge`. It submits five property-free interactions using existing RLS-protected product_events, never decisions or results. Anonymous finishers go to `/signup?next=/lesson/<concept>`; both Google and email signup now return them to that lesson. A registered source label is carried through signup, placement and actual lesson completion in the same browser. The existing metrics connector remains unavailable. Validate actual collection and admin access before claiming conversions.
 
 Before scaling, verify `challenge_viewed`, `challenge_started`, `challenge_completed`, `challenge_share_clicked` and `challenge_signup_clicked` events, plus first-touch campaign persistence through both signup methods. See GROWTH_MEASUREMENT.md for the approved pilot protocol. Do not treat opening a share sheet as a confirmed share, or a copied link as a referred user. Filter repeat visits and self-tests from outcome counts.
 

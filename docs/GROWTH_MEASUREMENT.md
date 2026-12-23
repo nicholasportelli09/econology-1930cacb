@@ -1,7 +1,9 @@
 # 14-day challenge measurement
-Use the existing `product_events` stream. Approved source labels: linkedin, sideproject, friend_share, money_challenge, producthunt, nust, erciyes; new institution labels must be registered internally as org_001 through org_999. No person-level identifiers, quiz answers or scores in campaign properties. Never mix school participant names or addresses into URLs.
+Use the existing `product_events` stream. Approved source labels: linkedin, sideproject, friend_share, money_challenge, producthunt, nust, erciyes; new institution labels must be registered internally as org_001 through org_999. No person-level identifiers, challenge decisions, results or scores in campaign properties. Never mix school participant names or addresses into URLs.
 
-Example: /money-challenge.html?utm_source=nust&utm_campaign=challenge_launch
+Example: /challenge?utm_source=nust&utm_campaign=challenge_launch (old `/money-challenge.html` links redirect there and keep their query).
+
+The challenge ("Rate Shock") sends anonymous finishers to `/signup?next=/lesson/<concept>` for the lesson its assessment picked, so a new account lands in a real lesson; completing it is counted by the existing `first_lesson_completed` and `lesson_progress` measures, never by challenge events.
 
 Both the current product stream and legacy analytics are disabled outside the official public domains (www.econology.app and econology.app); preview and local browsing therefore do not add production events. Never create real test accounts or save real lesson records in preview.
 

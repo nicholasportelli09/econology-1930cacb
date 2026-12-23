@@ -2,6 +2,7 @@
   "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/challenge", "destination": "/challenge.html" },
     { "source": "/:path*", "destination": "/index.html" }
   ],
   "headers": [
