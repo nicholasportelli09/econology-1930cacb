@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { z } from "npm:zod@3.23.8";
+import { z } from "npm:zod@^4.4.3";
 import { cached, cacheKey } from "../_shared/cache.ts";
 
 const BodySchema = z.object({
