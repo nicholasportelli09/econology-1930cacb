@@ -11,12 +11,12 @@ import {
   balancedPlan,
   cardApr,
   formatMoney,
+  formatSignedPct,
   fundPrice,
   inflationRate,
   policyRate,
   savingsRate,
   type Assessment,
-  type PersonaId,
   type Scenario,
 } from "./model";
 
@@ -92,6 +92,17 @@ export function aprilLede(sc: Scenario): string {
   return `${why} Savings ${moved ? "now pay" : "still pay"} ${savingsRate(sc, april)}%, and your card charges ${cardApr(sc, april)}%.`;
 }
 
+/** The April option to sell the fund: where shares stand, and why they might fall from here. */
+export function aprilSell(sc: Scenario, fund: number): string {
+  const change = fundPrice(sc, CHECKPOINT.rateMoves) - 1;
+  const shown = formatSignedPct(change);
+  const flat = shown === formatSignedPct(0);
+  const where = flat ? "Shares are where they started in January" : `Shares are ${shown} since January`;
+  const reason = sc.story.sellReason;
+  const why = reason ? `${change > 0 && !flat ? ", but" : ", and"} ${reason}` : "";
+  return `${where}${why}. The ${formatMoney(fund)} would move to savings.`;
+}
+
 export function aprilExplain(sc: Scenario): string {
   const apr = cardApr(sc, 1);
   return sc.story.ratesExplain(`${apr}`, apr / inflationRate(sc, CHECKPOINT.rateMoves));
@@ -131,17 +142,19 @@ export function septemberLede(sc: Scenario): string {
 
 /** Where shares stand in September, for the option to sell some. */
 export function septemberShares(sc: Scenario): string {
-  const story = fundStory(sc);
-  return story.belowPeakInSeptember > 0.005
-    ? `Shares are still ${pct(story.belowPeakInSeptember)}% below ${story.peakName}.`
-    : `Shares are back above their ${story.peakName} level.`;
+  const { belowPeakInSeptember: below, peakName } = fundStory(sc);
+  if (below >= 0.005) return `Shares are still ${pct(below)}% below ${peakName}.`;
+  if (below > 0) return `Shares are almost back to their ${peakName} high.`;
+  return `Shares are back above their ${peakName} high.`;
 }
 
 // ─── Result ──────────────────────────────────────────────────────────────────
 
-export function personaLine(sc: Scenario, id: PersonaId): string {
+export function personaLine(sc: Scenario, a: Assessment): string {
   const fall = sc.story.fall;
-  switch (id) {
+  // Only someone who owned fund units when July came held on through the fall.
+  const heldThroughFall = (a.trace.beforeDecision.dip?.fund ?? 0) > DUST;
+  switch (a.persona) {
     case "early-exit":
       return "You sold out of shares before the year was over, so the rebound happened without you.";
     case "card-carrier":
@@ -151,9 +164,13 @@ export function personaLine(sc: Scenario, id: PersonaId): string {
     case "thin-cushion":
       return `When the ${formatMoney(sc.bill)} ${costNoun(sc)} arrived, it went on the card or forced a sale instead of coming from savings.`;
     case "contrarian":
-      return `You bought while prices were low and held on through the ${fall}.`;
+      return heldThroughFall
+        ? `You bought while prices were low and held on through the ${fall}.`
+        : `You bought after the ${fall}, while prices were low.`;
     default:
-      return `You cleared the card, kept a cushion and held on through the ${fall}.`;
+      return heldThroughFall
+        ? `You cleared the card, kept a cushion and held on through the ${fall}.`
+        : `You cleared the card, kept a cushion and stayed out of the ${fall}.`;
   }
 }
 

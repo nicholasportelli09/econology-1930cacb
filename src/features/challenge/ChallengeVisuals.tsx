@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   DUST,
@@ -10,8 +10,10 @@ import {
   formatSignedPct,
   fundPrice,
   inflationRate,
+  netWorthRange,
   policyRate,
   savingsRate,
+  type NetWorthRange,
   type Scenario,
   type Snapshot,
 } from "./model";
@@ -73,21 +75,7 @@ const BOTTOM = 26;
 const TICKS = [0, 3, 6, 8, 12] as const;
 const BENCHMARK_INK = "hsl(240 12% 70%)";
 
-/** Room below the start for the surprise cost and a bad year, and a little above for a good one. */
-const ROOM_BELOW = 0.2333;
-const ROOM_ABOVE = 0.1;
-const roundTo50 = (n: number): number => Math.round(n / 50) * 50;
-
-interface Scale {
-  readonly min: number;
-  readonly max: number;
-}
-
-/** The chart's value range for a week's year: $500 to $2,100 for the first week. */
-const scaleFor = (sc: Scenario): Scale => ({
-  min: roundTo50(sc.startNetWorth - sc.bill - sc.pot * ROOM_BELOW),
-  max: roundTo50(sc.startNetWorth + sc.pot * ROOM_ABOVE),
-});
+type Scale = NetWorthRange;
 
 const xAt = (month: number): number => PAD_X + (month * (W - 2 * PAD_X)) / 12;
 const yAt = (scale: Scale, value: number): number => {
@@ -108,7 +96,7 @@ interface NetWorthChartProps {
 export function NetWorthChart({ sc, values, benchmark, month }: NetWorthChartProps) {
   const reduce = useReducedMotion();
   const start = sc.startNetWorth;
-  const scale = scaleFor(sc);
+  const scale = useMemo(() => netWorthRange(sc), [sc]);
   const clipId = `nw-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const fillId = `${clipId}-fill`;
   const last = values[values.length - 1] ?? start;

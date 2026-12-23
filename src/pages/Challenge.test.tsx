@@ -107,7 +107,7 @@ describe("Rate Shock challenge page", () => {
     vi.setSystemTime(new Date("2027-01-06T12:00:00Z"));
     renderChallenge("?utm_source=nust&utm_campaign=challenge_launch");
     expect(screen.getByRole("heading", { level: 1, name: "Price Spike" })).toBeInTheDocument();
-    expect(screen.getByText(/the next one starts in 5 days/i)).toBeInTheDocument();
+    expect(screen.getByText(/the next one starts in 4 days/i)).toBeInTheDocument();
 
     click(/start in january/i);
     click(/lock in january/i);
@@ -128,7 +128,9 @@ describe("Rate Shock challenge page", () => {
     expect(screen.getByRole("link", { name: /play this week's year/i })).toHaveAttribute("href", "/challenge");
 
     fireEvent.click(screen.getByRole("link", { name: /play this week's year/i }));
-    expect(screen.getByRole("heading", { level: 1, name: "Price Spike" })).toBeInTheDocument();
+    const title = screen.getByRole("heading", { level: 1, name: "Price Spike" });
+    // The page is replaced, so focus moves to the new year's title instead of being lost.
+    expect(document.activeElement).toBe(title);
     // Moving to this week's year is not a second visit.
     expect(mocks.trackProduct.mock.calls.map((call) => call[0])).toEqual(["challenge_viewed"]);
   });

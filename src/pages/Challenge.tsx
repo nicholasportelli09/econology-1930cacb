@@ -30,7 +30,7 @@ import {
 import { weeklyScenario } from "@/features/challenge/scenario";
 import { shareMessage } from "@/features/challenge/story";
 import { MUTED, PAGE, STEP_HEADING_ID } from "@/features/challenge/theme";
-import { daysUntilNextWeek, resolveWeek, type ChallengeWeek } from "@/features/challenge/week";
+import { formatWeekStart, resolveWeek, timeUntilNextWeek, type ChallengeWeek } from "@/features/challenge/week";
 
 /** Visitors who arrive without a campaign link still count as challenge-sourced. */
 const DEFAULT_CAMPAIGN = "?utm_source=money_challenge&utm_campaign=challenge_launch";
@@ -85,16 +85,24 @@ export default function Challenge() {
     void trackProduct("challenge_viewed");
   }, [search]);
 
-  return <ChallengeYear key={week.start} week={week} />;
+  // A switch to another week (e.g. from a friend's year to this week's) replaces the whole page,
+  // so focus moves to the new year's title instead of being lost.
+  const firstWeek = useRef(week.start);
+  return <ChallengeYear key={week.start} week={week} focusOnMount={week.start !== firstWeek.current} />;
 }
 
-function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
+interface ChallengeYearProps {
+  readonly week: ChallengeWeek;
+  readonly focusOnMount: boolean;
+}
+
+function ChallengeYear({ week, focusOnMount }: ChallengeYearProps) {
   const navigate = useNavigate();
   const { user, isGuest } = useAuth();
   const signedIn = Boolean(user) || isGuest;
   const sc = useMemo(() => weeklyScenario(week.index), [week.index]);
   const benchmarkYear = useMemo(() => runYear(sc, doNothing(sc)), [sc]);
-  const daysLeft = useMemo(() => daysUntilNextWeek(new Date()), []);
+  const nextYearIn = useMemo(() => timeUntilNextWeek(new Date()), []);
   const [stage, setStage] = useState<Stage>({ kind: "intro" });
   const [decisions, setDecisions] = useState<Decisions>({});
   const [drafts, setDrafts] = useState<Drafts>(() => emptyDrafts(sc));
@@ -102,6 +110,9 @@ function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
 
   // Move keyboard and screen-reader focus to each new stage's heading.
   const stageId = stage.kind === "decide" ? stage.key : stage.kind;
+  useEffect(() => {
+    if (focusOnMount) document.getElementById("challenge-title")?.focus();
+  }, [focusOnMount]);
   const firstStage = useRef(true);
   useEffect(() => {
     if (firstStage.current) {
@@ -187,7 +198,7 @@ function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
   };
 
   const renderStep = (): ReactNode => {
-    if (stage.kind === "intro") return <IntroStep sc={sc} week={week} daysLeft={daysLeft} onStart={start} />;
+    if (stage.kind === "intro") return <IntroStep sc={sc} week={week} nextYearIn={nextYearIn} onStart={start} />;
     if (stage.kind === "result") {
       return assessment ? (
         <ChallengeResult
@@ -200,7 +211,7 @@ function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
           shareStatus={shareStatus}
           onReplay={replay}
           nextYearNote={
-            week.isCurrent ? `A new year starts ${daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`}.` : null
+            week.isCurrent ? `A new year starts ${nextYearIn}.` : null
           }
         />
       ) : null;
@@ -258,7 +269,11 @@ function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
   return (
     <div className="min-h-screen" style={{ background: PAGE }}>
       <Seo
-        title={`${sc.story.title}: this week's money challenge — Econology`}
+        title={
+          week.isCurrent
+            ? `${sc.story.title}: this week's money challenge — Econology`
+            : `${sc.story.title}: the money challenge from ${formatWeekStart(week.start)} — Econology`
+        }
         description={`It's January. You have ${formatMoney(sc.pot)} and a ${formatMoney(sc.cardStart)} card bill. ${sc.story.tagline} Make four decisions and see what your money is really worth by December. A new year every Monday. Free, no account needed.`}
         path="/challenge"
         type="website"

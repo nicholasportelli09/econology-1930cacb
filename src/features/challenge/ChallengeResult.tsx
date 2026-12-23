@@ -92,7 +92,7 @@ export function ChallengeResult({
   nextYearNote,
 }: ChallengeResultProps) {
   const reduce = useReducedMotion();
-  const persona = { title: PERSONA_TITLE[assessment.persona], line: personaLine(sc, assessment.persona) };
+  const persona = { title: PERSONA_TITLE[assessment.persona], line: personaLine(sc, assessment) };
   const notes = benchmarkNotes(sc);
   const PersonaIcon = PERSONA_ICON[assessment.persona];
   const concept = CONCEPT_BY_ID[assessment.conceptId];

@@ -371,6 +371,47 @@ export function balancedPlan(sc: Scenario): CompleteDecisions {
   };
 }
 
+export interface NetWorthRange {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The first week's chart ran from $500 to $2,100: room below for the bill and a bad year, a little above. */
+const ROOM_BELOW = 0.2333;
+const ROOM_ABOVE = 0.1;
+const CHART_STEP = 50;
+
+/** Plans at the edges of what anyone can play: all in shares or all in cash, card paid or not, every reaction. */
+function boundingPlans(sc: Scenario): CompleteDecisions[] {
+  const allocations: Allocation[] = [
+    { card: 0, cash: 0, savings: 0, fund: sc.pot },
+    { card: 0, cash: sc.pot, savings: 0, fund: 0 },
+    { card: sc.cardStart, cash: 0, savings: 0, fund: sc.pot - sc.cardStart },
+  ];
+  const rateMoves: readonly (readonly RateMove[])[] = [[], ["sellFund"]];
+  const dips: readonly DipChoice[] = ["sell", "hold", "buy"];
+  const sources: readonly EmergencySource[] = ["savings", "fund", "card"];
+  return allocations.flatMap((allocation) =>
+    rateMoves.flatMap((moves) =>
+      dips.flatMap((dip) => sources.map((emergency) => ({ allocation, rateMoves: moves, dip, emergency }))),
+    ),
+  );
+}
+
+/**
+ * The range of real net worth a chart of this week's year must show, so no plan's line is cut off
+ * at an edge. The first week keeps its $500 to $2,100; a week with a bigger boom or a deeper fall
+ * gets more room.
+ */
+export function netWorthRange(sc: Scenario): NetWorthRange {
+  const values = boundingPlans(sc).flatMap((d) => runYear(sc, d).months.map((m) => m.realNetWorth));
+  const round = (n: number) => Math.round(n / CHART_STEP) * CHART_STEP;
+  return {
+    min: Math.min(round(sc.startNetWorth - sc.bill - sc.pot * ROOM_BELOW), Math.floor(Math.min(...values) / CHART_STEP) * CHART_STEP),
+    max: Math.max(round(sc.startNetWorth + sc.pot * ROOM_ABOVE), Math.ceil(Math.max(...values) / CHART_STEP) * CHART_STEP),
+  };
+}
+
 export type Mistake = "debt" | "cash" | "panic" | "cushion";
 export type LessonFocus = Mistake | "rates";
 

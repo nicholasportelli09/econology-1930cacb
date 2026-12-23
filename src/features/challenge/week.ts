@@ -46,10 +46,21 @@ export function resolveWeek(search: string, now: Date, allowFuture = false): Cha
   return { index, start: weekStartOf(index), isCurrent: index === current };
 }
 
-/** Whole days until the next challenge week starts, from 1 to 7. */
-export function daysUntilNextWeek(now: Date): number {
-  const nextMonday = ((weekIndexOf(now) + 1) * 7 - 3) * DAY_MS;
-  return Math.min(7, Math.max(1, Math.ceil((nextMonday - now.getTime()) / DAY_MS)));
+const HOUR_MS = 3_600_000;
+
+/**
+ * When the next challenge week starts, as a duration ("in 4 days", "in 9 hours") so it reads true in
+ * every time zone; a calendar word such as "tomorrow" would depend on where the visitor is.
+ */
+export function timeUntilNextWeek(now: Date): string {
+  const next = Math.max(FIRST_WEEK, weekIndexOf(now)) + 1;
+  const left = (next * 7 - 3) * DAY_MS - now.getTime();
+  if (left < HOUR_MS) return "in less than an hour";
+  if (left < 2 * DAY_MS) {
+    const hours = Math.floor(left / HOUR_MS);
+    return `in ${hours} hour${hours === 1 ? "" : "s"}`;
+  }
+  return `in ${Math.floor(left / DAY_MS)} days`;
 }
 
 /** "21 December" for a week's Monday. */

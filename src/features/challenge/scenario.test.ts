@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CONCEPT_BY_ID } from "@/data/conceptGraph";
 import {
+  CHECKPOINT,
+  DUST,
   MIN_COST,
   assess,
   balancedPlan,
@@ -8,11 +10,16 @@ import {
   doNothing,
   fundPrice,
   inflationRate,
+  netWorthRange,
   policyRate,
   runYear,
   savingsGrowth,
   savingsRate,
+  type Allocation,
   type CompleteDecisions,
+  type DipChoice,
+  type EmergencySource,
+  type RateMove,
   type Scenario,
 } from "./model";
 import { CLASSIC_SPEC, weeklyScenario, weeklySpec } from "./scenario";
@@ -20,6 +27,7 @@ import {
   aprilExplain,
   aprilHeadline,
   aprilLede,
+  aprilSell,
   focusReason,
   fundStory,
   insightsFor,
@@ -32,7 +40,7 @@ import {
   shareMessage,
 } from "./story";
 import { THEMES, themeForWeek } from "./themes";
-import { FIRST_WEEK, daysUntilNextWeek, resolveWeek, weekIndexOf, weekStartOf } from "./week";
+import { FIRST_WEEK, resolveWeek, timeUntilNextWeek, weekIndexOf, weekStartOf } from "./week";
 
 /** Ten years of weekly challenges. */
 const WEEKS = Array.from({ length: 520 }, (_, i) => FIRST_WEEK + i);
@@ -62,10 +70,12 @@ describe("challenge weeks", () => {
     expect(resolveWeek("", new Date("2026-12-01T00:00:00Z")).index).toBe(FIRST_WEEK);
   });
 
-  it("counts down to the next Monday", () => {
-    expect(daysUntilNextWeek(new Date("2026-12-21T00:00:00Z"))).toBe(7);
-    expect(daysUntilNextWeek(new Date("2026-12-23T12:00:00Z"))).toBe(5);
-    expect(daysUntilNextWeek(new Date("2026-12-27T23:00:00Z"))).toBe(1);
+  it("counts down to the next Monday without rounding up", () => {
+    expect(timeUntilNextWeek(new Date("2026-12-21T00:00:00Z"))).toBe("in 7 days");
+    expect(timeUntilNextWeek(new Date("2026-12-23T12:00:00Z"))).toBe("in 4 days");
+    expect(timeUntilNextWeek(new Date("2026-12-26T12:00:00Z"))).toBe("in 36 hours");
+    expect(timeUntilNextWeek(new Date("2026-12-27T23:00:00Z"))).toBe("in 1 hour");
+    expect(timeUntilNextWeek(new Date("2026-12-27T23:30:00Z"))).toBe("in less than an hour");
   });
 });
 
@@ -184,19 +194,113 @@ describe("every week's economy keeps its story true", () => {
   });
 
   it("writes every sentence without a gap or a broken number", () => {
-    const broken = /NaN|undefined|Infinity|null|\$-|%%|\s{2}/;
-    for (const sc of SCENARIOS.slice(0, 60)) {
+    const broken = /NaN|undefined|Infinity|null|\$-|%%|\s{2}|\.\.|,\./;
+    for (const sc of SCENARIOS) {
       const plan = balancedPlan(sc);
       const texts = [
-        aprilHeadline(sc), aprilLede(sc), aprilExplain(sc), julyHeadline(sc), julyLede(sc),
+        aprilHeadline(sc), aprilLede(sc), aprilExplain(sc), aprilSell(sc, plan.allocation.fund),
+        julyHeadline(sc), julyLede(sc),
         septemberHeadline(sc), septemberLede(sc), septemberShares(sc), sc.story.billExplain("$600"),
       ];
       for (const d of [plan, doNothing(sc), { ...plan, dip: "sell" as const }, { ...plan, emergency: "fund" as const }]) {
         const a = assess(sc, d);
-        texts.push(personaLine(sc, a.persona), focusReason(sc, a), shareMessage(sc, a));
+        texts.push(personaLine(sc, a), focusReason(sc, a), shareMessage(sc, a));
         for (const insight of insightsFor(sc, a)) texts.push(insight.title, insight.body);
       }
       for (const text of texts) expect(text).not.toMatch(broken);
+    }
+  });
+});
+
+describe("weekly story text", () => {
+  it("says only what each week's numbers show", () => {
+    for (const sc of SCENARIOS) {
+      const story = fundStory(sc);
+      const sinceJanuary = fundPrice(sc, CHECKPOINT.rateMoves) - 1;
+      // "Shares are up, but ..." only when shares really are up by April.
+      if (aprilSell(sc, 1000).includes(", but")) expect(sinceJanuary).toBeGreaterThan(0);
+
+      const september = septemberShares(sc);
+      if (story.belowPeakInSeptember >= 0.005) expect(september).toMatch(/still \d+% below/);
+      else if (story.belowPeakInSeptember > 0) expect(september).toMatch(/almost back/);
+      else expect(september).toMatch(/back above/);
+
+      expect(septemberLede(sc).includes("bounced")).toBe(story.bounce >= 0.01);
+
+      // July says "again" only when April moved rates the same way.
+      const july = julyLede(sc);
+      if (july.includes("raises rates again")) expect(aprilHeadline(sc)).toMatch(/^Rates rise/);
+      if (july.includes("cuts rates again")) expect(aprilHeadline(sc)).toMatch(/^Rates are cut/);
+    }
+  });
+
+  it("says a player held on through the fall only when they owned shares in July", () => {
+    for (const sc of SCENARIOS.slice(0, 40)) {
+      const plan = balancedPlan(sc);
+      const noShares: Allocation = { card: sc.cardStart, cash: 0, savings: sc.pot - sc.cardStart, fund: 0 };
+      const variants: CompleteDecisions[] = [
+        plan,
+        { ...plan, dip: "buy" },
+        { ...plan, allocation: noShares, dip: "hold" },
+        { ...plan, allocation: noShares, dip: "buy" },
+        { ...plan, rateMoves: ["sellFund"], dip: "buy" },
+      ];
+      for (const d of variants) {
+        const a = assess(sc, d);
+        const held = (a.trace.beforeDecision.dip?.fund ?? 0) > DUST;
+        const line = personaLine(sc, a);
+        if (line.includes("held on")) expect(held).toBe(true);
+        if (a.persona === "steady-hand" || a.persona === "contrarian") expect(line.includes("held on")).toBe(held);
+      }
+    }
+  });
+});
+
+describe("net worth chart range", () => {
+  /** Every allocation in chip steps, with the card never paid down past what is owed. */
+  function allocations(sc: Scenario): Allocation[] {
+    const chips = Math.round(sc.pot / sc.chip);
+    const cardChips = Math.round(sc.cardStart / sc.chip);
+    const out: Allocation[] = [];
+    for (let card = 0; card <= cardChips; card++)
+      for (let cash = 0; cash <= chips - card; cash++)
+        for (let savings = 0; savings <= chips - card - cash; savings++) {
+          const fund = chips - card - cash - savings;
+          out.push({ card: card * sc.chip, cash: cash * sc.chip, savings: savings * sc.chip, fund: fund * sc.chip });
+        }
+    return out;
+  }
+  const MOVES: readonly RateMove[] = ["cashToSavings", "payCard", "sellFund"];
+  const MOVE_SETS: RateMove[][] = Array.from({ length: 8 }, (_, mask) => MOVES.filter((_, i) => mask & (1 << i)));
+  const DIPS: readonly DipChoice[] = ["sell", "hold", "buy"];
+  const SOURCES: readonly EmergencySource[] = ["savings", "fund", "card"];
+  const toIndex = (iso: string): number => weekIndexOf(new Date(`${iso}T12:00:00Z`));
+  // The first weeks, plus the weeks a review found reaching past the old fixed range.
+  const CHECKED = [
+    ...months(FIRST_WEEK, FIRST_WEEK + 9),
+    ...["2027-01-11", "2027-03-01", "2027-04-26", "2027-12-27", "2029-11-05", "2031-07-28"].map(toIndex),
+  ];
+
+  it("keeps the first week's $500 to $2,100", () => {
+    expect(netWorthRange(weeklyScenario(FIRST_WEEK))).toEqual({ min: 500, max: 2100 });
+  });
+
+  it("has room for every plan anyone can play", () => {
+    for (const index of CHECKED) {
+      const sc = weeklyScenario(index);
+      const { min, max } = netWorthRange(sc);
+      let low = Infinity;
+      let high = -Infinity;
+      for (const allocation of allocations(sc))
+        for (const rateMoves of MOVE_SETS)
+          for (const dip of DIPS)
+            for (const emergency of SOURCES)
+              for (const m of runYear(sc, { allocation, rateMoves, dip, emergency }).months) {
+                low = Math.min(low, m.realNetWorth);
+                high = Math.max(high, m.realNetWorth);
+              }
+      expect(low, weekStartOf(index)).toBeGreaterThanOrEqual(min);
+      expect(high, weekStartOf(index)).toBeLessThanOrEqual(max);
     }
   });
 });

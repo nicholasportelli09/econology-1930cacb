@@ -20,8 +20,11 @@ export interface Theme {
   readonly ratesWhy: (inflation: string) => string;
   /** The lesson of the first quarter, given the card's APR and how many times inflation it is. */
   readonly ratesExplain: (apr: string, aprToInflation: number) => string;
-  /** Follows "Shares are +1.0% since January" when the visitor thinks about selling in April. */
-  readonly sellClause: string;
+  /**
+   * Why shares might fall, offered when the visitor thinks about selling in April: "higher rates
+   * often weigh on them". story.ts joins it with "but" after a gain and "and" after a loss.
+   */
+  readonly sellReason: string;
   /** Why shares fell by July. Follows a sentence about July's rate decision. */
   readonly marketsWhy: string;
   readonly marketsExplain: string;
@@ -52,7 +55,7 @@ export const THEMES: readonly Theme[] = [
       `Inflation is running at ${inflation}% a year, so the central bank raises its rate to cool spending.`,
     ratesExplain: (apr, ratio) =>
       `Money earning 0% shrinks as prices rise, while card debt at ${apr}% grows ${fasterThanPrices(ratio)}.`,
-    sellClause: ", but higher rates often weigh on them",
+    sellReason: "higher rates often weigh on them",
     marketsWhy: "When safe savings pay more, investors pay less for shares.",
     marketsExplain:
       "Falls like this happen often. Broad markets have historically recovered from them, but never on a schedule, and nobody can tell you when.",
@@ -71,7 +74,7 @@ export const THEMES: readonly Theme[] = [
       `Inflation has cooled to ${inflation}% a year and the economy is slowing, so the central bank cuts its rate to support spending.`,
     ratesExplain: (apr) =>
       `Lower rates mean savings earn less, but card debt at ${apr}% still costs far more than any savings account pays.`,
-    sellClause: ", but a slowing economy can weigh on them",
+    sellReason: "a slowing economy can weigh on them",
     marketsWhy: "Worries about a slowing economy have pushed share prices down.",
     marketsExplain:
       "Falls like this happen often. Cheaper borrowing has often helped shares recover, but never on a schedule, and nobody can tell you when.",
@@ -90,7 +93,7 @@ export const THEMES: readonly Theme[] = [
       `Prices are rising ${inflation}% a year, but the central bank only nudges its rate up for now.`,
     ratesExplain: (apr) =>
       `When prices rise faster than savings pay, even saved money loses buying power, and money at 0% loses it fastest. Card debt at ${apr}% costs more still.`,
-    sellClause: ", but rising costs can squeeze company profits",
+    sellReason: "rising costs can squeeze company profits",
     marketsWhy: "Rising costs squeeze company profits, and share prices slip.",
     marketsExplain:
       "In years like this, almost nothing keeps up with prices. Selling after a fall locks the fall in; it doesn't protect your buying power.",
@@ -109,7 +112,7 @@ export const THEMES: readonly Theme[] = [
       `Shares are booming and inflation is at ${inflation}% a year, so the central bank nudges its rate up.`,
     ratesExplain: (apr) =>
       `Strong markets make investing feel easy. Card debt at ${apr}% is a sure cost; fund gains never are.`,
-    sellClause: ", and nobody knows how long the boom will last",
+    sellReason: "nobody knows how long the boom will last",
     marketsWhy: "The boom ran ahead of itself, and in June prices fell hard.",
     marketsExplain:
       "Crashes like this feel like the end, but broad markets have historically recovered from them. Never on a schedule, and nobody can tell you when.",
@@ -127,7 +130,7 @@ export const THEMES: readonly Theme[] = [
     ratesWhy: (inflation) => `Inflation is steady at ${inflation}% a year, so the central bank holds its rate.`,
     ratesExplain: (apr) =>
       `Calm years are when a cushion gets built. Card debt keeps charging ${apr}% whatever markets do.`,
-    sellClause: "",
+    sellReason: "",
     marketsWhy: "Shares dip a little, as they do in most years.",
     marketsExplain: "Small dips like this are part of owning shares. Reacting to every one rarely pays.",
     billExplain: () =>

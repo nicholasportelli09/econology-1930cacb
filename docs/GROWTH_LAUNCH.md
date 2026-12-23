@@ -6,7 +6,7 @@ Prepared November 4, 2026; challenge redesigned December 23, 2026 and made weekl
 
 Offer a three-minute money challenge before asking people to create an account. Each week (Monday 00:00 UTC) brings a new illustrative year. The visitor starts with money in a 0% current account and a credit card balance, then makes four decisions: split the money in January, react to the central bank in April, react to a share-price fall in July, and pay a surprise cost in September.
 
-Five kinds of year take turns: Rate Shock (rates rise, shares slide), Slowdown (rates are cut, shares fall), Price Spike (high inflation), Boom and Bust (a boom, then a crash) and Short Month (a calm year until pay falls short). When a kind comes back, its numbers are new: the starting money, card balance, rates, inflation, share path and the surprise cost vary within set ranges. The numbers come from the week, so everyone playing that week gets the same year. A shared result links to that week, so a friend plays the same year. The first week (21 to 27 December 2026) is the original Rate Shock: $3,000, a $1,200 card balance, a 15% slide and a $600 bill. Unit tests play ten years of generated weeks to check that every sentence the challenge shows stays true for that week's numbers. Every consequence is computed from their own choices and shown in their own numbers, in January dollars after inflation. The result names the costliest mistake, opens the matching first lesson from the curriculum, and can be shared with a friend. No ambassadors, paid ads, or school adoption claims.
+Five kinds of year take turns: Rate Shock (rates rise, shares slide), Slowdown (rates are cut, shares fall), Price Spike (high inflation), Boom and Bust (a boom, then a crash) and Short Month (a calm year until pay falls short). When a kind comes back, its numbers are new: the starting money, card balance, rates, inflation, share path and the surprise cost vary within set ranges. The numbers come from the week, so everyone playing that week gets the same year. A shared result links to that week, so a friend plays the same year. The first week (21 to 27 December 2026) is the original Rate Shock: $3,000, a $1,200 card balance, a 15% slide and a $600 bill. Unit tests generate ten years of weeks (520) and check, for every week, that the text has no gaps or broken numbers, that the claims it makes about shares (up or down by April, below or above the high in September, the September bounce), rates ("again" in July) and the player ("held on through the fall") match that week's numbers, and that holding beats selling at each decision. A second test plays every possible plan in 16 sample weeks and checks that the chart has room for all of them. Every consequence is computed from their own choices and shown in their own numbers, in January dollars after inflation. The result names the costliest mistake, opens the matching first lesson from the curriculum, and can be shared with a friend. No ambassadors, paid ads, or school adoption claims.
 
 Run one LinkedIn launch post and one relevant public-community post where current rules explicitly permit a founder to share a free resource. Answer comments personally and disclose founder affiliation. Do not bulk-post, scrape private groups, message individual students, or imply moderator endorsement. Candidate public community: r/SideProject; eligibility and current rules must be checked at posting time. This is a usability/word-of-mouth test, not proof that its audience matches student learners.
 
@@ -20,13 +20,15 @@ https://www.econology.app/challenge?utm_source=sideproject&utm_medium=community&
 
 ## LinkedIn launch draft
 
-It's January. You have $3,000 and a $1,200 credit card balance. This year prices rise, the central bank raises rates twice, shares fall 15%, and a $600 bill turns up in September.
+Before posting, open the live page to see which year is running that week. These drafts quote no figures; a post that adds one must take it from that week's year.
+
+It's January. You have some money, a credit card balance and a year you can't see coming. Rates move, share prices swing, and in September a cost turns up that you didn't plan for.
 
 What do you do with the money?
 
-I built Rate Shock, a free three-minute challenge on Econology. You make four decisions and watch the year play out in your own numbers: what the card really cost, what inflation took from idle cash, and what selling during a slide does. At the end it opens the lesson that matches the mistake you actually made. No account needed to play.
+I built a free three-minute money challenge on Econology, and the year changes every Monday. You make four decisions and watch the year play out in your own numbers: what the card really cost, what inflation took from idle cash, and what selling during a fall does. At the end it opens the lesson that matches the mistake you actually made. No account needed to play.
 
-Try it, then send it to a friend and compare how you each finished:
+Play this week's year, then send it to a friend and compare how you each finished:
 [Insert the verified live LinkedIn challenge URL]
 
 I'm the founder, and I'd appreciate specific feedback: which moment changed your mind, and where did you get stuck?
@@ -37,7 +39,7 @@ Title: I built a free three-minute money game you can play without signing up
 
 I'm a high school student building Econology, a free money-and-markets learning app. I've been asking educators to share it, but that leaves a lot of steps between hearing about it and actually learning something.
 
-So I built Rate Shock: one illustrative year with rising rates, a share-price slide and a surprise bill. You make four decisions, see what each one did to your money after inflation, and get pointed to the one lesson that fits your biggest mistake. It's an illustration to learn from, not a forecast or advice.
+So I built a weekly money challenge: one illustrative year, with a new one every Monday. Rates, share prices and a surprise cost change from week to week. You make four decisions, see what each one did to your money after inflation, and get pointed to the one lesson that fits your biggest mistake. It's an illustration to learn from, not a forecast or advice.
 
 I'd value feedback on the experience: does it teach something useful, and does the next step feel clear?
 

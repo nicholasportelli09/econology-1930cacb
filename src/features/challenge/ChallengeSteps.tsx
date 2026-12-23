@@ -8,8 +8,6 @@ import {
   dateLabel,
   formatMoney,
   formatSigned,
-  formatSignedPct,
-  fundPrice,
   savingsRate,
   type Allocation,
   type DipChoice,
@@ -23,6 +21,7 @@ import {
   aprilExplain,
   aprilHeadline,
   aprilLede,
+  aprilSell,
   fundStory,
   julyHeadline,
   julyLede,
@@ -63,12 +62,12 @@ function AccentTitle({ title }: { readonly title: string }) {
 interface IntroStepProps {
   readonly sc: Scenario;
   readonly week: ChallengeWeek;
-  /** Days until next Monday's year, for the current week. */
-  readonly daysLeft: number;
+  /** When next Monday's year starts, e.g. "in 4 days". */
+  readonly nextYearIn: string;
   readonly onStart: () => void;
 }
 
-export function IntroStep({ sc, week, daysLeft, onStart }: IntroStepProps) {
+export function IntroStep({ sc, week, nextYearIn, onStart }: IntroStepProps) {
   const moments = [`Split your ${formatMoney(sc.pot)}`, ...sc.story.moments];
   const weekLabel = formatWeekStart(week.start);
   return (
@@ -82,7 +81,8 @@ export function IntroStep({ sc, week, daysLeft, onStart }: IntroStepProps) {
       </p>
       <h1
         id="challenge-title"
-        className="mt-3 font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl"
+        tabIndex={-1}
+        className="mt-3 outline-none font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl"
         style={{ color: INK }}
       >
         <AccentTitle title={sc.story.title} />
@@ -126,7 +126,7 @@ export function IntroStep({ sc, week, daysLeft, onStart }: IntroStepProps) {
       <p className="mt-6 border-t pt-4 text-xs leading-relaxed" style={{ borderColor: BORDER, color: MUTED }}>
         {week.isCurrent ? (
           <>
-            A new year every Monday: the next one starts {daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`}.{" "}
+            A new year every Monday: the next one starts {nextYearIn}.{" "}
           </>
         ) : (
           <>
@@ -413,7 +413,7 @@ export function RateMovesStep({ sc, before, summary, value, onChange, onSubmit }
       title: "Sell your index fund",
       detail:
         before.fund > DUST
-          ? `Shares are ${formatSignedPct(fundPrice(sc, 3) - 1)} since January${sc.story.sellClause}. The ${formatMoney(before.fund)} would move to savings.`
+          ? aprilSell(sc, before.fund)
           : "You don't own any fund units.",
       available: before.fund > DUST,
     },
