@@ -10,12 +10,14 @@ function readFlag(): string | null {
   }
 }
 
-function writeFlag(value: string | null): void {
+/** True when the change was stored; without storage there is no safe way to reload only once. */
+function writeFlag(value: string | null): boolean {
   try {
     if (value === null) window.sessionStorage.removeItem(RELOADED_KEY);
     else window.sessionStorage.setItem(RELOADED_KEY, value);
+    return true;
   } catch {
-    // Without storage there is no safe way to reload only once, so failures go to the error boundary.
+    return false;
   }
 }
 
@@ -31,7 +33,9 @@ export async function loadOrReload<T>(load: () => Promise<T>, reload: () => void
     return loaded;
   } catch (error) {
     if (readFlag() !== null) throw error;
-    writeFlag("1");
+    // Reload only once the flag is really stored (storage can be readable but full), so a page whose
+    // code keeps failing goes to the error boundary instead of reloading forever.
+    if (!writeFlag("1") || readFlag() !== "1") throw error;
     reload();
     return new Promise<T>(() => {});
   }

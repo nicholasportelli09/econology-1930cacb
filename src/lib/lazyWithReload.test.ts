@@ -19,6 +19,19 @@ describe("loadOrReload", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("never reloads when it cannot remember having reloaded", async () => {
+    const reload = vi.fn();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    });
+    try {
+      await expect(loadOrReload(() => Promise.reject(new Error("gone")), reload)).rejects.toThrow("gone");
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      full.mockRestore();
+    }
+  });
+
   it("can reload again after a later successful load", async () => {
     const reload = vi.fn();
     window.sessionStorage.setItem("econology_chunk_reloaded", "1");

@@ -31,8 +31,11 @@ export default function VerifyEmail() {
         token: code,
         type: "email",
       }));
+    } catch {
+      // Verification threw instead of returning an error: say so rather than failing silently.
+      toast({ title: "Verification failed", description: "Something went wrong. Please try again.", variant: "destructive" });
+      return;
     } finally {
-      // Clear the spinner even when verification throws instead of returning an error.
       setLoading(false);
     }
     if (error) {
