@@ -14,6 +14,7 @@ describe("normalizePath", () => {
     expect(normalizePath("/dashboard")).toBe("/dashboard");
     expect(normalizePath("/")).toBe("/");
     expect(normalizePath("/news/")).toBe("/news");
+    expect(normalizePath("/money-challenge.html")).toBe("/money-challenge.html");
   });
 
   it("groups every lesson and article under one route, without its id", () => {

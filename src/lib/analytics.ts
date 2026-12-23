@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { analyticsEnabled } from "./analyticsEnvironment";
 
 /**
  * Econology analytics: self-hosted product measurement + crash monitoring using
@@ -70,6 +71,7 @@ async function insertEvent(
   severity: "info" | "warning" | "error" | "crash" = "info",
   eventUserId: string | null = identifiedUserId
 ): Promise<void> {
+  if (!analyticsEnabled()) return;
   const payload = {
     user_id: eventUserId,
     event,
@@ -106,7 +108,7 @@ async function flushBuffer(): Promise<void> {
 }
 
 export function initAnalytics(): void {
-  if (started) return;
+  if (started || !analyticsEnabled()) return;
   started = true;
 
   sessionId = localStorage.getItem("econology_session_id") ?? generateSessionId();

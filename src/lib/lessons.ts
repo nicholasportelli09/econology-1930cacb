@@ -54,11 +54,13 @@ export const PERFECT_LESSON_XP = 10;
 
 export async function loadLessonProgress(
   userId: string,
+  strict = false,
 ): Promise<LessonProgressRow[]> {
   const { data, error } = await supabase
     .from("lesson_progress")
     .select("*")
     .eq("user_id", userId);
+  if (strict && error) throw error;
   if (error || !data) return [];
   return data.map((r) => ({
     conceptId: r.concept_id,
@@ -195,16 +197,17 @@ export async function completeLesson(
     );
   }
   // Upsert progress row (preserve attempts on retake).
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("lesson_progress")
     .select("attempts")
     .eq("user_id", userId)
     .eq("concept_id", conceptId)
     .maybeSingle();
 
+  if (existingError) throw existingError;
   const attempts = (existing?.attempts ?? 0) + 1;
 
-  await supabase.from("lesson_progress").upsert(
+  const { error: progressError } = await supabase.from("lesson_progress").upsert(
     {
       user_id: userId,
       concept_id: conceptId,
@@ -216,15 +219,18 @@ export async function completeLesson(
     { onConflict: "user_id,concept_id" },
   );
 
+  if (progressError) throw progressError;
+
   // Count total non-video lessons completed to fire first_lesson_completed once.
-  const { count: totalCompleted } = await supabase
+  const { count: totalCompleted, error: countError } = await supabase
     .from("lesson_progress")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId)
     .not("concept_id", "like", "video:%");
-  const isFirst = attempts === 1 && (totalCompleted ?? 0) <= 1;
+  const isFirst = !countError && attempts === 1 && totalCompleted === 1;
   if (isFirst) {
     track("first_lesson_completed", { conceptId, quizScore, quizTotal });
+    void trackProduct("first_lesson_completed", { concept_id: conceptId });
   }
   track("lesson_completed", {
     conceptId,

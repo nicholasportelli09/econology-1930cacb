@@ -2,20 +2,24 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { safeNextPath } from "@/lib/safeNextPath";
 import logoSrc from "@/assets/econology-logo.png";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mail, Lock, User, Sparkles, Flame, Trophy } from "lucide-react";
+import { Loader2, Mail, Lock, User, Sparkles, Flame, Trophy, BookOpen } from "lucide-react";
 import { Seo } from "@/components/Seo";
 import { track } from "@/lib/analytics";
+import { CONCEPT_BY_ID } from "@/data/conceptGraph";
 
 export default function Signup() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get("next");
-  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  const nextPath = safeNextPath(rawNext);
+  // A visitor coming from the money challenge already has a lesson waiting.
+  const nextLesson = nextPath?.startsWith("/lesson/") ? CONCEPT_BY_ID[nextPath.slice("/lesson/".length)] : undefined;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,7 +47,8 @@ export default function Signup() {
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Check your email", description: "We sent you a 6-digit verification code." });
-      navigate(`/verify-email?email=${encodeURIComponent(email)}`);
+      const next = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
+      navigate(`/verify-email?email=${encodeURIComponent(email)}${next}`);
     }
   };
 
@@ -86,6 +91,15 @@ export default function Signup() {
           <p className="text-sm font-semibold" style={{ color: "hsl(240 20% 40%)" }}>
             Start mastering money and markets — free, forever.
           </p>
+          {nextLesson && (
+            <p
+              className="mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold"
+              style={{ background: "hsl(270 70% 97%)", borderColor: "hsl(270 60% 50% / 0.25)", color: "hsl(270 60% 42%)" }}
+            >
+              <BookOpen size={13} aria-hidden />
+              Your first lesson is ready: {nextLesson.title}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             {[
               { icon: Sparkles, label: "5-min daily lesson" },

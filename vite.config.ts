@@ -12,6 +12,15 @@ export default defineConfig(() => ({
     },
   },
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, "./index.html"),
+        // Same app, but with the challenge's own title and share preview for link crawlers.
+        challenge: path.resolve(__dirname, "./challenge.html"),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

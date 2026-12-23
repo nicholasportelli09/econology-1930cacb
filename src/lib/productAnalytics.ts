@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { captureCampaign, getCampaign } from "./growthAttribution";
+import { analyticsEnabled } from "./analyticsEnvironment";
 
 /**
  * First-party launch analytics for Econology.
@@ -16,6 +18,12 @@ export type ProductEvent =
   | "page_viewed"
   | "ekon_message_sent"
   | "signup_completed"
+  | "challenge_viewed"
+  | "challenge_started"
+  | "challenge_completed"
+  | "challenge_share_clicked"
+  | "challenge_signup_clicked"
+  | "first_lesson_completed"
   | "onboarding_started"
   | "onboarding_completed"
   | "placement_completed"
@@ -63,6 +71,12 @@ const ALLOWED_KEYS: Record<ProductEvent, readonly string[]> = {
   page_viewed: [],
   ekon_message_sent: [],
   signup_completed: ["provider"],
+  challenge_viewed: [],
+  challenge_started: [],
+  challenge_completed: [],
+  challenge_share_clicked: [],
+  challenge_signup_clicked: [],
+  first_lesson_completed: ["concept_id"],
   onboarding_started: [],
   onboarding_completed: ["goals_count", "topics_count"],
   placement_completed: ["score_bucket"],
@@ -99,7 +113,7 @@ const KNOWN_PATHS = new Set([
   "/", "/login", "/signup", "/verify-email", "/privacy", "/terms", "/onboarding",
   "/quiz", "/placement", "/dashboard", "/learn", "/market", "/investment", "/news",
   "/ask", "/progress", "/settings", "/budget", "/videos", "/admin/launch-metrics",
-  "/admin/users",
+  "/admin/users", "/challenge", "/money-challenge.html",
 ]);
 
 /**
@@ -166,12 +180,20 @@ export async function trackProduct(
   props: SafeProps = {},
   path: string | null = pagePath()
 ): Promise<void> {
+  if (!analyticsEnabled()) return;
+  const campaign = getCampaign();
+  const campaignEvents = new Set<ProductEvent>(["challenge_viewed", "challenge_started", "challenge_completed", "challenge_share_clicked", "challenge_signup_clicked", "signup_completed", "placement_completed", "lesson_started", "lesson_completed", "first_lesson_completed", "page_viewed", "session_started"]);
+  const properties = sanitize(event, props);
+  if (campaign && campaignEvents.has(event)) {
+    properties.campaign_source = campaign.source;
+    properties.campaign_name = "challenge_launch";
+  }
   const payload = {
     user_id: await currentUserId(),
     session_id: getSessionId(),
     event_name: event,
     page_path: path,
-    properties: sanitize(event, props),
+    properties,
     app_version: APP_VERSION,
   };
   if (import.meta.env.DEV) {
@@ -197,6 +219,7 @@ export async function reportAppError(
   err: unknown,
   context: { source?: string; route?: string } = {}
 ): Promise<void> {
+  if (!analyticsEnabled()) return;
   const e = err instanceof Error ? err : new Error(String(err));
   const requestId = newRequestId();
   const payload = {
@@ -229,6 +252,8 @@ export async function reportAppError(
 export function initProductAnalytics(): void {
   if (started) return;
   started = true;
+  captureCampaign(window.location.search);
+  if (!analyticsEnabled()) return;
   getSessionId();
 
   const referrerHost = (() => {

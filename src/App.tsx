@@ -2,8 +2,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Suspense, useEffect } from "react";
+import { lazyWithReload } from "@/lib/lazyWithReload";
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -34,7 +35,16 @@ import Terms from "./pages/Terms";
 import AdminLaunchMetrics from "./pages/AdminLaunchMetrics";
 import AdminUsers from "./pages/AdminUsers";
 
+// Loaded on demand so the public challenge adds nothing to the landing page's bundle.
+const Challenge = lazyWithReload(() => import("./pages/Challenge"));
+
 const queryClient = new QueryClient();
+
+/** Old challenge links (and the challenge's share-preview file) open the challenge route. */
+const ChallengeRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={`/challenge${search}`} replace />;
+};
 
 /** Records each page a visitor moves to, for the admin user-flow report. */
 const PageViewTracker = () => {
@@ -64,6 +74,16 @@ const App = () => (
             <Route path="/tip/:tipId" element={<TipArticle />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
+            <Route
+              path="/challenge"
+              element={
+                <Suspense fallback={<div className="min-h-screen" style={{ background: "hsl(245 35% 96%)" }} />}>
+                  <Challenge />
+                </Suspense>
+              }
+            />
+            <Route path="/challenge.html" element={<ChallengeRedirect />} />
+            <Route path="/money-challenge.html" element={<ChallengeRedirect />} />
 
             {/* OAuth consent for external MCP clients */}
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />

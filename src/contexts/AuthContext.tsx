@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { routePath, safeNextPath } from "@/lib/safeNextPath";
 import type { User, Session } from "@supabase/supabase-js";
 import { identifyUser, resetAnalytics, track } from "@/lib/analytics";
 import { setAnalyticsUser, trackProduct, newSession } from "@/lib/productAnalytics";
+import { clearCampaign } from "@/lib/growthAttribution";
 import { restoreProfileFromCloud, storeProfileLocally } from "@/lib/profileSync";
 
 interface AuthContextType {
@@ -60,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetAnalytics();
         setAnalyticsUser(null);
         newSession();
+        clearCampaign();
       }
       // Only flip loading off on the very first event to avoid re-showing the
       // full-screen loader (which causes a flicker) on subsequent token refreshes.
@@ -110,13 +113,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn("signup notify error", err);
         }
 
-        const currentPath = window.location.pathname;
+        // Match the page the way the router does, so /Verify-Email counts as /verify-email.
+        const currentPath = routePath(window.location.pathname);
         if (currentPath === "/login" || currentPath === "/signup" || currentPath === "/verify-email") {
           // Preserve ?next=<relative path> so OAuth consent (or other
           // deep links) can round-trip through sign-in.
           const params = new URLSearchParams(window.location.search);
           const rawNext = params.get("next");
-          const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+          const safeNext = safeNextPath(rawNext);
 
           // Determine whether this returning user has already completed the
           // placement/onboarding. Check the DB (source of truth) so we don't
@@ -126,9 +130,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             !!localStorage.getItem("econology_profile") ||
             localStorage.getItem("econology_placement_done") === "true";
 
+          // Move on only after React has stored the signed-in user. A protected page drawn before
+          // that sees no user and sends the visitor straight back to /login, leaving them there.
           const redirect = (target: string) => {
-            window.history.replaceState({}, "", target);
-            window.dispatchEvent(new PopStateEvent("popstate"));
+            window.setTimeout(() => {
+              window.history.replaceState({}, "", target);
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }, 0);
           };
 
           if (safeNext) {

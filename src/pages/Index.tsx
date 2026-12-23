@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import EconologyLogo from "@/components/EconologyLogo";
@@ -13,6 +13,7 @@ import { Seo } from "@/components/Seo";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { currentTheme } from "@/features/challenge/themes";
 
 // The external custom-domain host does not serve Lovable's asset path.
 const launchAssetUrl = (path: string) => {
@@ -218,6 +219,21 @@ const Index = () => {
                 <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
               </motion.button>
 
+              <motion.div variants={fadeUp} className="mt-4 max-w-full">
+                <Link
+                  to="/challenge?utm_source=money_challenge&utm_campaign=challenge_launch"
+                  className="group inline-flex max-w-full items-center gap-2.5 rounded-full border border-[hsl(240_20%_90%)] bg-white/85 py-1.5 pl-1.5 pr-4 text-sm font-semibold card-shadow transition-all hover:-translate-y-0.5 hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  style={{ color: "hsl(240 30% 25%)" }}
+                >
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full gradient-bg px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">
+                    <TrendingUp size={12} aria-hidden />
+                    <span className="hidden sm:inline">{currentTheme(new Date()).title}</span>
+                  </span>
+                  <span>Play this week&apos;s money challenge</span>
+                  <ArrowRight size={14} aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </motion.div>
+
               {/* Mobile proof bubbles — prominent row below CTA */}
               <motion.div variants={fadeUp} className="mt-8 flex flex-wrap lg:hidden items-center justify-center gap-3 max-w-2xl">
                 {[
@@ -291,7 +307,7 @@ const Index = () => {
                     Compound interest, demystified
                   </div>
                   <div className="text-xs mb-4 leading-relaxed" style={{ color: "hsl(240 15% 45%)" }}>
-                    Why $50/month at 19 beats $200/month at 35.
+                    Why starting early gives your savings more time to grow.
                   </div>
                   <div className="flex items-center justify-between text-[11px] font-semibold">
                     <span className="flex items-center gap-1" style={{ color: "hsl(240 20% 40%)" }}>
@@ -348,10 +364,10 @@ const Index = () => {
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="inline-block max-w-full rounded-2xl rounded-tl-sm px-3 py-2 font-medium" style={{ background: "hsl(240 20% 94%)", color: "hsl(240 30% 25%)" }}>
-                      Should I open a Roth IRA at 18?
+                      How does compound interest work?
                     </div>
                     <div className="inline-block max-w-full rounded-2xl rounded-tr-sm px-3 py-2 ml-auto font-medium gradient-bg text-primary-foreground">
-                      Yes — tax-free growth for 47+ years. Start with $25/mo in a low-fee index fund.
+                      When you earn interest on past interest, your savings can grow faster over time.
                     </div>
                   </div>
                   <div className="mt-3 pt-3 border-t text-[11px] font-semibold" style={{ borderColor: "rgba(0,0,0,0.06)", color: "hsl(240 20% 40%)" }}>
@@ -492,7 +508,7 @@ const Index = () => {
               "Budgeting strategies that actually work",
               "How the stock market really works",
               "Building & protecting your credit score",
-              "Investing with as little as $50/month",
+              "Investing basics and regular saving",
               "Understanding economic news & trends",
               "Debt payoff strategies (avalanche vs snowball)",
               "Emergency fund & savings automation",
@@ -520,7 +536,7 @@ const Index = () => {
             Ready to take control of your finances?
           </h2>
           <p className="text-base mb-8" style={{ color: "hsl(240 15% 45%)" }}>
-            Join thousands of young adults building financial confidence — one day at a time.
+            Build your financial confidence — one day at a time.
           </p>
           <button
             onClick={() => navigate(ctaTarget)}

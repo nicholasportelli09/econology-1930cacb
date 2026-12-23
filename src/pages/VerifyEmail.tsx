@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { safeNextPath } from "@/lib/safeNextPath";
 import EconologyLogo from "@/components/EconologyLogo";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -13,6 +14,9 @@ export default function VerifyEmail() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const email = searchParams.get("email") || "";
+  const rawNext = searchParams.get("next");
+  // Same-site paths only, so a crafted link cannot send a new account elsewhere.
+  const nextPath = safeNextPath(rawNext);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -20,17 +24,25 @@ export default function VerifyEmail() {
   const handleVerify = async () => {
     if (code.length !== 6) return;
     setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({
-      email,
-      token: code,
-      type: "email",
-    });
-    setLoading(false);
+    let error;
+    try {
+      ({ error } = await supabase.auth.verifyOtp({
+        email,
+        token: code,
+        type: "email",
+      }));
+    } catch {
+      // Verification threw instead of returning an error: say so rather than failing silently.
+      toast({ title: "Verification failed", description: "Something went wrong. Please try again.", variant: "destructive" });
+      return;
+    } finally {
+      setLoading(false);
+    }
     if (error) {
       toast({ title: "Verification failed", description: error.message, variant: "destructive" });
     } else {
       toast({ title: "Email verified!", description: "Welcome to Econology." });
-      navigate("/onboarding");
+      navigate(nextPath ?? "/onboarding");
     }
   };
 

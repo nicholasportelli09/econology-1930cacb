@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PLACEMENT_QUESTIONS } from "@/data/placementQuestions";
 import {
   scorePlacement,
+  pickNextConcept,
   saveLiteracyProfile,
   type PlacementAnswers,
   type LiteracyProfile,
@@ -16,6 +17,7 @@ import { DIMENSION_LABELS } from "@/data/conceptGraph";
 import { toast } from "@/hooks/use-toast";
 import { track } from "@/lib/analytics";
 import { trackProduct } from "@/lib/productAnalytics";
+import { loadLessonProgress } from "@/lib/lessons";
 
 const Placement = () => {
   const navigate = useNavigate();
@@ -24,6 +26,7 @@ const Placement = () => {
   const [answers, setAnswers] = useState<PlacementAnswers>({});
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<LiteracyProfile | null>(null);
+  const [nextConcept, setNextConcept] = useState<string | null>(null);
 
   const { pathname } = useLocation();
   const userId = user?.id;
@@ -84,6 +87,11 @@ const Placement = () => {
       void trackProduct("placement_completed", {
         score_bucket: correct <= 3 ? "low" : correct <= 6 ? "mid" : "high",
       });
+      // Preserve main's score-bucket instrumentation and profile restoration.
+      try {
+        const completed = await loadLessonProgress(user.id, true);
+        setNextConcept(pickNextConcept(profile, new Set(completed.map((row) => row.conceptId)))?.conceptId ?? null);
+      } catch { /* Learn reloads progress independently. */ }
       setResults(profile);
     } catch (e) {
       console.error(e);
@@ -97,7 +105,7 @@ const Placement = () => {
   const canProceed = selected !== undefined;
 
   if (results) {
-    return <PlacementResults profile={results} onContinue={() => navigate("/dashboard")} />;
+    return <PlacementResults profile={results} nextConcept={nextConcept} onContinue={() => navigate(nextConcept ? `/lesson/${nextConcept}` : "/learn")} />;
   }
 
   return (
@@ -199,9 +207,11 @@ export default Placement;
 
 function PlacementResults({
   profile,
+  nextConcept,
   onContinue,
 }: {
   profile: LiteracyProfile;
+  nextConcept: string | null;
   onContinue: () => void;
 }) {
   const correct = profile.mastered.length;
@@ -286,7 +296,7 @@ function PlacementResults({
           onClick={onContinue}
           className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold gradient-bg text-primary-foreground transition-all duration-200 hover:opacity-90 hover:shadow-[0_0_20px_hsl(270_70%_55%/0.3)]"
         >
-          <Sparkles size={16} /> Continue to dashboard <ArrowRight size={16} />
+          <Sparkles size={16} /> {nextConcept ? "Start my recommended lesson" : "View my learning path"} <ArrowRight size={16} />
         </button>
       </div>
     </div>
