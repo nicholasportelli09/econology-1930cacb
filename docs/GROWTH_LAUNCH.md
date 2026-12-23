@@ -1,10 +1,12 @@
 # Econology: direct acquisition test
 
-Prepared November 4, 2026; challenge redesigned December 23, 2026. Proposed page: `/challenge` ("Rate Shock"). Review the draft and check its production URL after explicit deployment approval before using the launch copy below. These are drafts, not published posts.
+Prepared November 4, 2026; challenge redesigned December 23, 2026 and made weekly the same day. Proposed page: `/challenge`. Review the draft and check its production URL after explicit deployment approval before using the launch copy below. These are drafts, not published posts.
 
 ## First experiment
 
-Offer a three-minute money challenge before asking people to create an account. Rate Shock is one illustrative year: the visitor starts with $3,000 in a 0% current account and a $1,200 credit card balance, then makes four decisions (split the money in January, react to a rate rise in April, a 15% share slide in July and a $600 bill in September). Every consequence is computed from their own choices and shown in their own numbers, in January dollars after inflation. The result names the costliest mistake, opens the matching first lesson from the curriculum, and can be shared with a friend. No ambassadors, paid ads, or school adoption claims.
+Offer a three-minute money challenge before asking people to create an account. Each week (Monday 00:00 UTC) brings a new illustrative year. The visitor starts with money in a 0% current account and a credit card balance, then makes four decisions: split the money in January, react to the central bank in April, react to a share-price fall in July, and pay a surprise cost in September.
+
+Five kinds of year take turns: Rate Shock (rates rise, shares slide), Slowdown (rates are cut, shares fall), Price Spike (high inflation), Boom and Bust (a boom, then a crash) and Short Month (a calm year until pay falls short). When a kind comes back, its numbers are new: the starting money, card balance, rates, inflation, share path and the surprise cost vary within set ranges. The numbers come from the week, so everyone playing that week gets the same year. A shared result links to that week, so a friend plays the same year. The first week (21 to 27 December 2026) is the original Rate Shock: $3,000, a $1,200 card balance, a 15% slide and a $600 bill. Unit tests play ten years of generated weeks to check that every sentence the challenge shows stays true for that week's numbers. Every consequence is computed from their own choices and shown in their own numbers, in January dollars after inflation. The result names the costliest mistake, opens the matching first lesson from the curriculum, and can be shared with a friend. No ambassadors, paid ads, or school adoption claims.
 
 Run one LinkedIn launch post and one relevant public-community post where current rules explicitly permit a founder to share a free resource. Answer comments personally and disclose founder affiliation. Do not bulk-post, scrape private groups, message individual students, or imply moderator endorsement. Candidate public community: r/SideProject; eligibility and current rules must be checked at posting time. This is a usability/word-of-mouth test, not proof that its audience matches student learners.
 
@@ -45,6 +47,8 @@ I'm the founder. The challenge is free and requires no account.
 
 ## Two short-video scripts
 
+These two scripts use the first week's numbers (21 to 27 December 2026); later weeks have different numbers, so check that week's year before reusing a figure.
+
 1. "You have $3,000 and a credit card charging 21%. Rates are about to rise. Pay off the card, save, or invest? In Rate Shock's year, clearing the card in January was worth about $280 by December compared with changing nothing. It's one illustrative year, not a forecast. Play it free on Econology before creating an account."
 
 2. "Shares fall 15% in six months. Do you sell? In Rate Shock, a balanced player who sells at the low ends the year about $210 behind one who holds, because the fund recovers by December. That's one illustrative year, and real markets keep no schedule. Play the free three-minute year on Econology."
@@ -56,6 +60,8 @@ Primary outcome: new external accounts completing a real personalized lesson. Se
 The challenge is a route in the main app (`/challenge`, lazy-loaded). A small multipage entry, `challenge.html`, carries its own title and share preview for link crawlers on Vercel; `/money-challenge.html` links redirect to `/challenge`. It submits five property-free interactions using existing RLS-protected product_events, never decisions or results. Anonymous finishers go to `/signup?next=/lesson/<concept>`; both Google and email signup now return them to that lesson. A registered source label is carried through signup, placement and actual lesson completion in the same browser. The existing metrics connector remains unavailable. Validate actual collection and admin access before claiming conversions.
 
 Before scaling, verify `challenge_viewed`, `challenge_started`, `challenge_completed`, `challenge_share_clicked` and `challenge_signup_clicked` events, plus first-touch campaign persistence through both signup methods. See GROWTH_MEASUREMENT.md for the approved pilot protocol. Do not treat opening a share sheet as a confirmed share, or a copied link as a referred user. Filter repeat visits and self-tests from outcome counts.
+
+Because the year changes every Monday, compare completion rates within the same week, or across whole weeks, rather than across channels that ran in different weeks.
 
 Initial learning target, not a forecast: 100 qualified visits, 30 challenge completions and 10 real first lessons over seven days. Fewer visits means insufficient distribution; visits without completions means examine the challenge; completions without real lessons means examine signup and activation. No paid spending until attribution and the core completion event work.
 

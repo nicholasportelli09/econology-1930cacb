@@ -19,16 +19,16 @@ import {
 } from "lucide-react";
 import EconologyLogo from "@/components/EconologyLogo";
 import { CONCEPT_BY_ID, DIMENSION_LABELS } from "@/data/conceptGraph";
+import { PERSONA_TITLE, formatMoney, type Assessment, type PersonaId, type Scenario } from "./model";
 import {
-  PERSONAS,
+  benchmarkNotes,
   excerpt,
   focusReason,
-  formatMoney,
+  insightsFor,
+  personaLine,
   verdictLine,
-  type Assessment,
   type Insight,
-  type PersonaId,
-} from "./model";
+} from "./story";
 import {
   BODY,
   BORDER,
@@ -67,6 +67,7 @@ const TONE: Readonly<Record<Insight["tone"], { ink: string; wash: string }>> = {
 const CARD_STYLE = { borderColor: BORDER, boxShadow: CARD_SHADOW };
 
 export interface ChallengeResultProps {
+  readonly sc: Scenario;
   readonly assessment: Assessment;
   readonly lessonHref: string;
   /** Null when the visitor already has a session and goes straight to the lesson. */
@@ -75,9 +76,12 @@ export interface ChallengeResultProps {
   readonly onShare: () => void;
   readonly shareStatus: string;
   readonly onReplay: () => void;
+  /** When the next weekly year starts, e.g. "A new year starts in 5 days."; null for a past week. */
+  readonly nextYearNote: string | null;
 }
 
 export function ChallengeResult({
+  sc,
   assessment,
   lessonHref,
   loginHref,
@@ -85,9 +89,11 @@ export function ChallengeResult({
   onShare,
   shareStatus,
   onReplay,
+  nextYearNote,
 }: ChallengeResultProps) {
   const reduce = useReducedMotion();
-  const persona = PERSONAS[assessment.persona];
+  const persona = { title: PERSONA_TITLE[assessment.persona], line: personaLine(sc, assessment.persona) };
+  const notes = benchmarkNotes(sc);
   const PersonaIcon = PERSONA_ICON[assessment.persona];
   const concept = CONCEPT_BY_ID[assessment.conceptId];
   const alsoWorth = assessment.alsoWorth
@@ -105,11 +111,11 @@ export function ChallengeResult({
     { label: "You", note: persona.title, value: assessment.finalReal, you: true },
     {
       label: "Balanced plan",
-      note: "Clear the card, keep $600 saved, invest $1,200, hold",
+      note: notes.balanced,
       value: assessment.balancedReal,
       you: false,
     },
-    { label: "Changing nothing", note: "$3,000 left at 0%, card unpaid", value: assessment.doNothingReal, you: false },
+    { label: "Changing nothing", note: notes.nothing, value: assessment.doNothingReal, you: false },
   ];
   const longest = Math.max(...bars.map((bar) => bar.value), 1);
 
@@ -214,7 +220,7 @@ export function ChallengeResult({
             {concept.title}
           </h3>
           <p className="mt-2 text-base font-semibold leading-relaxed" style={{ color: INK }}>
-            {focusReason(assessment.focus, assessment.costs)}
+            {focusReason(sc, assessment)}
           </p>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: BODY }}>
             {excerpt(concept.summary)}
@@ -259,7 +265,7 @@ export function ChallengeResult({
           How your year played out
         </h3>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {assessment.insights.map((insight) => {
+          {insightsFor(sc, assessment).map((insight) => {
             const Icon = INSIGHT_ICON[insight.id];
             const tone = TONE[insight.tone];
             return (
@@ -294,7 +300,7 @@ export function ChallengeResult({
           Challenge a friend
         </h3>
         <p className="mt-1 text-sm" style={{ color: BODY }}>
-          Same year, same surprises. See who ends up with more.
+          Same year, same surprises. See who ends up with more.{nextYearNote ? ` ${nextYearNote}` : ""}
         </p>
         <div
           className="mt-4 flex items-center gap-4 rounded-2xl border p-4"
@@ -304,7 +310,7 @@ export function ChallengeResult({
           <EconologyLogo size={44} />
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: VIOLET }}>
-              Rate Shock · Econology
+              {sc.story.title} · Econology
             </p>
             <p className="font-display text-lg font-bold" style={{ color: INK }}>
               {persona.title}

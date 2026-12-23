@@ -1,35 +1,37 @@
 import type { ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Choice, PrimaryButton, StepShell } from "./ChallengeUi";
 import {
-  CARD_START,
-  CHIP,
-  DIP_BUY,
   DUST,
-  EMERGENCY_BILL,
-  POT,
   cardApr,
   dateLabel,
   formatMoney,
   formatSigned,
   formatSignedPct,
   fundPrice,
-  inflationRate,
-  policyRate,
   savingsRate,
   type Allocation,
   type DipChoice,
   type EmergencySource,
   type PeriodSummary,
   type RateMove,
+  type Scenario,
   type Snapshot,
 } from "./model";
+import {
+  aprilExplain,
+  aprilHeadline,
+  aprilLede,
+  fundStory,
+  julyHeadline,
+  julyLede,
+  septemberHeadline,
+  septemberLede,
+  septemberShares,
+} from "./story";
 import { BODY, BORDER, BUCKET_COLOR, CARD_SHADOW, DOWN, INK, MUTED, SOFT, UP, VIOLET } from "./theme";
-
-/** Share-price moves the story refers to, read from the same economy that drives the numbers. */
-const SLIDE_FROM_PEAK = Math.round((1 - fundPrice(6) / fundPrice(2)) * 100);
-const BOUNCE_SINCE_JULY = Math.round((fundPrice(8) / fundPrice(6) - 1) * 100);
-const BELOW_PEAK_IN_SEPTEMBER = Math.round((1 - fundPrice(8) / fundPrice(2)) * 100);
+import { formatWeekStart, type ChallengeWeek } from "./week";
 
 const Lede = ({ children }: { readonly children: ReactNode }) => (
   <p className="text-[15px] leading-relaxed" style={{ color: BODY }}>
@@ -45,18 +47,30 @@ const Legend = ({ children }: { readonly children: ReactNode }) => (
 
 // ─── Intro ───────────────────────────────────────────────────────────────────
 
-const MOMENTS = [
-  { date: "1 January", text: "Split your $3,000" },
-  { date: "1 April", text: "Interest rates rise" },
-  { date: "1 July", text: "Share prices slide" },
-  { date: "1 September", text: "A bill you didn't plan for" },
-] as const;
+const MOMENT_DATES = ["1 January", "1 April", "1 July", "1 September"] as const;
+
+/** "Rate <accent>Shock</accent>": the title with its last word in the brand accent. */
+function AccentTitle({ title }: { readonly title: string }) {
+  const split = title.lastIndexOf(" ");
+  if (split < 0) return <span className="gradient-text">{title}</span>;
+  return (
+    <>
+      {title.slice(0, split)} <span className="gradient-text">{title.slice(split + 1)}</span>
+    </>
+  );
+}
 
 interface IntroStepProps {
+  readonly sc: Scenario;
+  readonly week: ChallengeWeek;
+  /** Days until next Monday's year, for the current week. */
+  readonly daysLeft: number;
   readonly onStart: () => void;
 }
 
-export function IntroStep({ onStart }: IntroStepProps) {
+export function IntroStep({ sc, week, daysLeft, onStart }: IntroStepProps) {
+  const moments = [`Split your ${formatMoney(sc.pot)}`, ...sc.story.moments];
+  const weekLabel = formatWeekStart(week.start);
   return (
     <section
       aria-labelledby="challenge-title"
@@ -64,28 +78,28 @@ export function IntroStep({ onStart }: IntroStepProps) {
       style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}
     >
       <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: VIOLET }}>
-        Econology money challenge · about 3 minutes
+        {week.isCurrent ? "This week's money challenge" : `The money challenge from ${weekLabel}`} · about 3 minutes
       </p>
       <h1
         id="challenge-title"
         className="mt-3 font-display text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl"
         style={{ color: INK }}
       >
-        Rate <span className="gradient-text">Shock</span>
+        <AccentTitle title={sc.story.title} />
       </h1>
       <p className="mt-5 max-w-xl text-base leading-relaxed sm:text-lg" style={{ color: BODY }}>
-        It&apos;s 1 January. You have <strong style={{ color: INK }}>$3,000</strong> in a current account and{" "}
-        <strong style={{ color: INK }}>$1,200</strong> on a credit card. This year prices rise fast, interest rates go
-        up twice, shares slide, and a bill arrives that you didn&apos;t plan for.
+        It&apos;s 1 January. You have <strong style={{ color: INK }}>{formatMoney(sc.pot)}</strong> in a current
+        account and <strong style={{ color: INK }}>{formatMoney(sc.cardStart)}</strong> on a credit card.{" "}
+        {sc.story.tagline}
       </p>
       <p className="mt-3 max-w-xl text-base leading-relaxed" style={{ color: BODY }}>
         Make four decisions. We play the year forward and show what your money is really worth by December, after
         inflation.
       </p>
       <ol className="mt-6 grid gap-2 sm:grid-cols-2">
-        {MOMENTS.map((moment, i) => (
+        {moments.map((text, i) => (
           <li
-            key={moment.date}
+            key={MOMENT_DATES[i]}
             className="flex items-center gap-3 rounded-2xl border px-3.5 py-3"
             style={{ borderColor: BORDER, background: SOFT }}
           >
@@ -94,10 +108,10 @@ export function IntroStep({ onStart }: IntroStepProps) {
             </span>
             <span className="min-w-0">
               <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: VIOLET }}>
-                {moment.date}
+                {MOMENT_DATES[i]}
               </span>
               <span className="block text-sm font-semibold" style={{ color: INK }}>
-                {moment.text}
+                {text}
               </span>
             </span>
           </li>
@@ -109,7 +123,20 @@ export function IntroStep({ onStart }: IntroStepProps) {
           No account needed. Your choices stay in this browser.
         </p>
       </div>
-      <p className="mt-6 border-t pt-4 text-xs" style={{ borderColor: BORDER, color: MUTED }}>
+      <p className="mt-6 border-t pt-4 text-xs leading-relaxed" style={{ borderColor: BORDER, color: MUTED }}>
+        {week.isCurrent ? (
+          <>
+            A new year every Monday: the next one starts {daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`}.{" "}
+          </>
+        ) : (
+          <>
+            A friend shared this year. This week&apos;s is different:{" "}
+            <Link to="/challenge" className="font-semibold text-primary underline-offset-4 hover:underline">
+              play this week&apos;s year
+            </Link>
+            .{" "}
+          </>
+        )}
         An illustrative economy to learn from, not a forecast or financial advice.
       </p>
     </section>
@@ -120,24 +147,31 @@ export function IntroStep({ onStart }: IntroStepProps) {
 
 type MovableBucket = "card" | "savings" | "fund";
 
-const MOVABLE: readonly { key: MovableBucket; title: string; detail: string; max: number }[] = [
+interface MovableRow {
+  readonly key: MovableBucket;
+  readonly title: string;
+  readonly detail: string;
+  readonly max: number;
+}
+
+const movableRows = (sc: Scenario): readonly MovableRow[] => [
   {
     key: "card",
     title: "Pay off the credit card",
-    detail: `Clears debt charging ${cardApr(1)}% a year.`,
-    max: CARD_START,
+    detail: `Clears debt charging ${cardApr(sc, 1)}% a year.`,
+    max: sc.cardStart,
   },
   {
     key: "savings",
     title: "High-yield savings",
-    detail: `Pays ${savingsRate(1)}% now and follows interest rates. Withdraw any time.`,
-    max: POT,
+    detail: `Pays ${savingsRate(sc, 1)}% now and follows interest rates. Withdraw any time.`,
+    max: sc.pot,
   },
   {
     key: "fund",
     title: "Index fund",
     detail: "Owns a slice of hundreds of companies. Can rise or fall in any month.",
-    max: POT,
+    max: sc.pot,
   },
 ];
 const CHIP_ORDER = ["card", "savings", "fund", "cash"] as const;
@@ -200,24 +234,29 @@ function AllocationRow({ color, title, detail, amount, children }: AllocationRow
 }
 
 interface AllocationStepProps {
+  readonly sc: Scenario;
   readonly value: Allocation;
   readonly onChange: (allocation: Allocation) => void;
   readonly onSubmit: () => void;
 }
 
-export function AllocationStep({ value, onChange, onSubmit }: AllocationStepProps) {
+export function AllocationStep({ sc, value, onChange, onSubmit }: AllocationStepProps) {
+  const chip = sc.chip;
+  const step = formatMoney(chip);
   const move = (key: MovableBucket, delta: number, max: number) => {
     const amount = value[key] + delta;
     const cash = value.cash - delta;
     if (amount < 0 || cash < 0 || amount > max) return;
     onChange({ ...value, [key]: amount, cash });
   };
-  const chips = CHIP_ORDER.flatMap((key) => Array.from({ length: value[key] / CHIP }, () => key));
+  const chips = CHIP_ORDER.flatMap((key) => Array.from({ length: value[key] / chip }, () => key));
   const split = `${formatMoney(value.card)} to the card, ${formatMoney(value.savings)} to savings, ${formatMoney(value.fund)} to the fund, ${formatMoney(value.cash)} left in the current account`;
 
   return (
-    <StepShell kicker="1 January · Decision 1 of 4" title="Where does your $3,000 go?">
-      <Lede>Move it in $300 steps. Anything you don&apos;t move stays in your current account, which pays 0%.</Lede>
+    <StepShell kicker="1 January · Decision 1 of 4" title={`Where does your ${formatMoney(sc.pot)} go?`}>
+      <Lede>
+        Move it in {step} steps. Anything you don&apos;t move stays in your current account, which pays 0%.
+      </Lede>
       <div className="mt-4 flex gap-1" role="img" aria-label={`Your split: ${split}`}>
         {chips.map((key, i) => (
           <span
@@ -228,7 +267,7 @@ export function AllocationStep({ value, onChange, onSubmit }: AllocationStepProp
         ))}
       </div>
       <ul className="mt-4 space-y-2.5">
-        {MOVABLE.map((bucket) => (
+        {movableRows(sc).map((bucket) => (
           <AllocationRow
             key={bucket.key}
             color={BUCKET_COLOR[bucket.key]}
@@ -237,16 +276,16 @@ export function AllocationStep({ value, onChange, onSubmit }: AllocationStepProp
             amount={value[bucket.key]}
           >
             <StepperButton
-              label={`Move $300 out of ${bucket.title}`}
+              label={`Move ${step} out of ${bucket.title}`}
               disabled={value[bucket.key] <= 0}
-              onClick={() => move(bucket.key, -CHIP, bucket.max)}
+              onClick={() => move(bucket.key, -chip, bucket.max)}
             >
               <Minus size={16} aria-hidden />
             </StepperButton>
             <StepperButton
-              label={`Move $300 into ${bucket.title}`}
-              disabled={value.cash < CHIP || value[bucket.key] >= bucket.max}
-              onClick={() => move(bucket.key, CHIP, bucket.max)}
+              label={`Move ${step} into ${bucket.title}`}
+              disabled={value.cash < chip || value[bucket.key] >= bucket.max}
+              onClick={() => move(bucket.key, chip, bucket.max)}
             >
               <Plus size={16} aria-hidden />
             </StepperButton>
@@ -330,6 +369,7 @@ function Consequence({ summary, explain }: ConsequenceProps) {
 // ─── Decision 2: rates rise ──────────────────────────────────────────────────
 
 interface StepProps<T> {
+  readonly sc: Scenario;
   readonly before: Snapshot;
   readonly summary: PeriodSummary;
   readonly value: T;
@@ -344,7 +384,8 @@ interface Option<T extends string> {
   readonly available: boolean;
 }
 
-export function RateMovesStep({ before, summary, value, onChange, onSubmit }: StepProps<readonly RateMove[]>) {
+export function RateMovesStep({ sc, before, summary, value, onChange, onSubmit }: StepProps<readonly RateMove[]>) {
+  const april = 4;
   const liquid = before.cash + before.savings;
   const options: Option<RateMove>[] = [
     {
@@ -352,7 +393,7 @@ export function RateMovesStep({ before, summary, value, onChange, onSubmit }: St
       title: "Move your current-account cash into savings",
       detail:
         before.cash > DUST
-          ? `${formatMoney(before.cash)} would start earning ${savingsRate(4)}% instead of 0%.`
+          ? `${formatMoney(before.cash)} would start earning ${savingsRate(sc, april)}% instead of 0%.`
           : "Nothing is sitting in your current account.",
       available: before.cash > DUST,
     },
@@ -363,7 +404,7 @@ export function RateMovesStep({ before, summary, value, onChange, onSubmit }: St
         before.card <= DUST
           ? "Your card is already paid off."
           : liquid > DUST
-            ? `Uses ${formatMoney(Math.min(before.card, liquid))} of your cash and savings. The card now charges ${cardApr(4)}%.`
+            ? `Uses ${formatMoney(Math.min(before.card, liquid))} of your cash and savings. The card now charges ${cardApr(sc, april)}%.`
             : "You have no cash or savings left to pay it with.",
       available: before.card > DUST && liquid > DUST,
     },
@@ -372,7 +413,7 @@ export function RateMovesStep({ before, summary, value, onChange, onSubmit }: St
       title: "Sell your index fund",
       detail:
         before.fund > DUST
-          ? `Shares are ${formatSignedPct(fundPrice(3) - 1)} since January, but higher rates often weigh on them. The ${formatMoney(before.fund)} would move to savings.`
+          ? `Shares are ${formatSignedPct(fundPrice(sc, 3) - 1)} since January${sc.story.sellClause}. The ${formatMoney(before.fund)} would move to savings.`
           : "You don't own any fund units.",
       available: before.fund > DUST,
     },
@@ -383,15 +424,9 @@ export function RateMovesStep({ before, summary, value, onChange, onSubmit }: St
   };
 
   return (
-    <StepShell kicker="1 April · Decision 2 of 4" title={`Rates rise from ${policyRate(3)}% to ${policyRate(4)}%`}>
-      <Lede>
-        Inflation is running at {inflationRate(3).toFixed(1)}% a year, so the central bank raises its rate to cool
-        spending. Savings now pay {savingsRate(4)}%, and your card charges {cardApr(4)}%.
-      </Lede>
-      <Consequence
-        summary={summary}
-        explain={`Money earning 0% shrinks as prices rise, while card debt at ${cardApr(1)}% grows more than three times faster than prices.`}
-      />
+    <StepShell kicker="1 April · Decision 2 of 4" title={aprilHeadline(sc)}>
+      <Lede>{aprilLede(sc)}</Lede>
+      <Consequence summary={summary} explain={aprilExplain(sc)} />
       <fieldset className="mt-6">
         <Legend>Make any moves? Pick as many as you like.</Legend>
         <div className="mt-3 space-y-2.5">
@@ -419,10 +454,11 @@ export function RateMovesStep({ before, summary, value, onChange, onSubmit }: St
 
 // ─── Decision 3: the slide ───────────────────────────────────────────────────
 
-export function DipStep({ before, summary, value, onChange, onSubmit }: StepProps<DipChoice | null>) {
+export function DipStep({ sc, before, summary, value, onChange, onSubmit }: StepProps<DipChoice | null>) {
   const liquid = before.cash + before.savings;
   const invested = before.fund > DUST;
-  const buy = Math.min(DIP_BUY, liquid);
+  const buy = Math.min(sc.dipBuy, liquid);
+  const story = fundStory(sc);
   const options: Option<DipChoice>[] = [
     invested
       ? { value: "hold", title: "Hold on", detail: `Keep your ${formatMoney(before.fund)} invested and wait.`, available: true }
@@ -432,7 +468,7 @@ export function DipStep({ before, summary, value, onChange, onSubmit }: StepProp
           {
             value: "sell" as const,
             title: "Sell everything",
-            detail: `Move ${formatMoney(before.fund)} into savings at ${savingsRate(7)}% before it falls further.`,
+            detail: `Move ${formatMoney(before.fund)} into savings at ${savingsRate(sc, 7)}% before it falls further.`,
             available: true,
           },
         ]
@@ -442,22 +478,19 @@ export function DipStep({ before, summary, value, onChange, onSubmit }: StepProp
       title: liquid > DUST ? `Buy ${formatMoney(buy)} more` : "Buy more",
       detail:
         liquid > DUST
-          ? `Shares cost ${SLIDE_FROM_PEAK}% less than in February. Paid from cash first, then savings.`
+          ? `Shares cost ${Math.round(story.slide * 100)}% less than in ${story.peakName}. Paid from cash first, then savings.`
           : "You have no cash or savings left to invest.",
       available: liquid > DUST,
     },
   ];
 
   return (
-    <StepShell kicker="1 July · Decision 3 of 4" title={`Shares slide ${SLIDE_FROM_PEAK}% from their February high`}>
+    <StepShell kicker="1 July · Decision 3 of 4" title={julyHeadline(sc)}>
       <Lede>
-        The central bank raises rates again, to {policyRate(7)}%. When safe savings pay more, investors pay less for
-        shares.{invested ? ` Your fund is worth ${formatMoney(before.fund)}.` : " You aren't invested."}
+        {julyLede(sc)}
+        {invested ? ` Your fund is worth ${formatMoney(before.fund)}.` : " You aren't invested."}
       </Lede>
-      <Consequence
-        summary={summary}
-        explain="Falls like this happen often. Broad markets have historically recovered from them, but never on a schedule, and nobody can tell you when."
-      />
+      <Consequence summary={summary} explain={sc.story.marketsExplain} />
       <fieldset className="mt-6">
         <Legend>What do you do?</Legend>
         <div className="mt-3 space-y-2.5">
@@ -487,11 +520,12 @@ export function DipStep({ before, summary, value, onChange, onSubmit }: StepProp
 
 // ─── Decision 4: the bill ────────────────────────────────────────────────────
 
-export function EmergencyStep({ before, summary, value, onChange, onSubmit }: StepProps<EmergencySource | null>) {
+export function EmergencyStep({ sc, before, summary, value, onChange, onSubmit }: StepProps<EmergencySource | null>) {
   const liquid = before.cash + before.savings;
-  const coversWithCash = liquid >= EMERGENCY_BILL - DUST;
-  const coversWithFund = before.fund >= EMERGENCY_BILL - DUST;
-  const apr = cardApr(9);
+  const bill = sc.bill;
+  const coversWithCash = liquid >= bill - DUST;
+  const coversWithFund = before.fund >= bill - DUST;
+  const apr = cardApr(sc, 9);
   const options: Option<EmergencySource>[] = [
     {
       value: "savings",
@@ -500,7 +534,7 @@ export function EmergencyStep({ before, summary, value, onChange, onSubmit }: St
         ? "You have no cash or savings left."
         : coversWithCash
           ? "Your cushion takes the hit. Nothing else changes."
-          : `The other ${formatMoney(EMERGENCY_BILL - liquid)} goes on the card at ${apr}%.`,
+          : `The other ${formatMoney(bill - liquid)} goes on the card at ${apr}%.`,
       available: liquid > DUST,
     },
     {
@@ -509,11 +543,11 @@ export function EmergencyStep({ before, summary, value, onChange, onSubmit }: St
         before.fund <= DUST
           ? "Sell fund units"
           : coversWithFund
-            ? "Sell $600 of your fund"
+            ? `Sell ${formatMoney(bill)} of your fund`
             : `Sell your whole fund (${formatMoney(before.fund)})`,
       detail:
         before.fund > DUST
-          ? `Shares are still ${BELOW_PEAK_IN_SEPTEMBER}% below February.${coversWithFund ? "" : " The rest goes on the card."}`
+          ? `${septemberShares(sc)}${coversWithFund ? "" : " The rest goes on the card."}`
           : "You don't own any fund units.",
       available: before.fund > DUST,
     },
@@ -521,14 +555,9 @@ export function EmergencyStep({ before, summary, value, onChange, onSubmit }: St
   ];
 
   return (
-    <StepShell kicker="1 September · Decision 4 of 4" title="A $600 bill you didn't plan for">
-      <Lede>
-        Your laptop breaks and the repair is due now. Shares have bounced {BOUNCE_SINCE_JULY}% since July.
-      </Lede>
-      <Consequence
-        summary={summary}
-        explain="Markets often turn before the news does. How you pay a surprise bill decides whether it costs $600 or more."
-      />
+    <StepShell kicker="1 September · Decision 4 of 4" title={septemberHeadline(sc)}>
+      <Lede>{septemberLede(sc)}</Lede>
+      <Consequence summary={summary} explain={sc.story.billExplain(formatMoney(bill))} />
       <fieldset className="mt-6">
         <Legend>How do you pay?</Legend>
         <div className="mt-3 space-y-2.5">
@@ -549,7 +578,7 @@ export function EmergencyStep({ before, summary, value, onChange, onSubmit }: St
       </fieldset>
       <div className="mt-6">
         <PrimaryButton onClick={onSubmit} disabled={value === null}>
-          Pay the bill
+          {sc.billShort ? "Cover the shortfall" : "Pay the bill"}
         </PrimaryButton>
       </div>
     </StepShell>

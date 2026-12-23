@@ -13,6 +13,7 @@ import { Seo } from "@/components/Seo";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { currentTheme } from "@/features/challenge/themes";
 
 // The external custom-domain host does not serve Lovable's asset path.
 const launchAssetUrl = (path: string) => {
@@ -226,9 +227,9 @@ const Index = () => {
                 >
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full gradient-bg px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-primary-foreground">
                     <TrendingUp size={12} aria-hidden />
-                    <span className="hidden sm:inline">Rate Shock</span>
+                    <span className="hidden sm:inline">{currentTheme(new Date()).title}</span>
                   </span>
-                  <span>Play the 3-minute money challenge</span>
+                  <span>Play this week&apos;s money challenge</span>
                   <ArrowRight size={14} aria-hidden className="shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </motion.div>

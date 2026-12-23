@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   DUST,
   MONTHS,
-  START_NET_WORTH,
   cardApr,
   dateLabel,
   formatMoney,
@@ -13,6 +12,7 @@ import {
   inflationRate,
   policyRate,
   savingsRate,
+  type Scenario,
   type Snapshot,
 } from "./model";
 import { BODY, BORDER, BUCKET_COLOR, CARD_SHADOW, DOWN, EASE_OUT, INK, MUTED, SOFT, UP, VIOLET } from "./theme";
@@ -70,36 +70,53 @@ const H = 150;
 const PAD_X = 10;
 const TOP = 14;
 const BOTTOM = 26;
-const Y_MIN = 500;
-const Y_MAX = 2100;
 const TICKS = [0, 3, 6, 8, 12] as const;
 const BENCHMARK_INK = "hsl(240 12% 70%)";
 
+/** Room below the start for the surprise cost and a bad year, and a little above for a good one. */
+const ROOM_BELOW = 0.2333;
+const ROOM_ABOVE = 0.1;
+const roundTo50 = (n: number): number => Math.round(n / 50) * 50;
+
+interface Scale {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The chart's value range for a week's year: $500 to $2,100 for the first week. */
+const scaleFor = (sc: Scenario): Scale => ({
+  min: roundTo50(sc.startNetWorth - sc.bill - sc.pot * ROOM_BELOW),
+  max: roundTo50(sc.startNetWorth + sc.pot * ROOM_ABOVE),
+});
+
 const xAt = (month: number): number => PAD_X + (month * (W - 2 * PAD_X)) / 12;
-const yAt = (value: number): number => {
-  const clamped = Math.min(Y_MAX, Math.max(Y_MIN, value));
-  return TOP + ((Y_MAX - clamped) * (H - TOP - BOTTOM)) / (Y_MAX - Y_MIN);
+const yAt = (scale: Scale, value: number): number => {
+  const clamped = Math.min(scale.max, Math.max(scale.min, value));
+  return TOP + ((scale.max - clamped) * (H - TOP - BOTTOM)) / (scale.max - scale.min);
 };
-const linePath = (values: readonly number[]): string =>
-  values.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`).join(" ");
+const linePath = (scale: Scale, values: readonly number[]): string =>
+  values.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(scale, v).toFixed(1)}`).join(" ");
 
 interface NetWorthChartProps {
+  readonly sc: Scenario;
   readonly values: readonly number[];
   readonly benchmark: readonly number[];
   readonly month: number;
 }
 
 /** Real net worth month by month; the line is revealed as the year plays forward. */
-export function NetWorthChart({ values, benchmark, month }: NetWorthChartProps) {
+export function NetWorthChart({ sc, values, benchmark, month }: NetWorthChartProps) {
   const reduce = useReducedMotion();
+  const start = sc.startNetWorth;
+  const scale = scaleFor(sc);
   const clipId = `nw-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const fillId = `${clipId}-fill`;
-  const last = values[values.length - 1] ?? START_NET_WORTH;
+  const last = values[values.length - 1] ?? start;
   const lastX = xAt(values.length - 1);
   const floor = H - BOTTOM;
-  const area = values.length > 1 ? `${linePath(values)} L${lastX.toFixed(1)} ${floor} L${xAt(0)} ${floor} Z` : "";
-  const benchmarkLast = benchmark[benchmark.length - 1] ?? START_NET_WORTH;
-  const label = `Net worth in January dollars, month by month. Started at ${formatMoney(START_NET_WORTH)}, ${formatMoney(last)} on ${dateLabel(month)}. Changing nothing: ${formatMoney(benchmarkLast)}.`;
+  const area = values.length > 1 ? `${linePath(scale, values)} L${lastX.toFixed(1)} ${floor} L${xAt(0)} ${floor} Z` : "";
+  const benchmarkLast = benchmark[benchmark.length - 1] ?? start;
+  const label = `Net worth in January dollars, month by month. Started at ${formatMoney(start)}, ${formatMoney(last)} on ${dateLabel(month)}. Changing nothing: ${formatMoney(benchmarkLast)}.`;
   const transition = { duration: reduce ? 0 : 0.9, ease: EASE_OUT };
 
   return (
@@ -118,18 +135,18 @@ export function NetWorthChart({ values, benchmark, month }: NetWorthChartProps) 
         <line
           x1={xAt(0)}
           x2={xAt(12)}
-          y1={yAt(START_NET_WORTH)}
-          y2={yAt(START_NET_WORTH)}
+          y1={yAt(scale, start)}
+          y2={yAt(scale, start)}
           stroke="hsl(240 15% 82%)"
           strokeDasharray="3 4"
         />
-        <text x={xAt(12)} y={yAt(START_NET_WORTH) - 6} textAnchor="end" fontSize="9" fontWeight={600} fill={MUTED}>
-          Start {formatMoney(START_NET_WORTH)}
+        <text x={xAt(12)} y={yAt(scale, start) - 6} textAnchor="end" fontSize="9" fontWeight={600} fill={MUTED}>
+          Start {formatMoney(start)}
         </text>
         <g clipPath={`url(#${clipId})`}>
           {benchmark.length > 1 && (
             <path
-              d={linePath(benchmark)}
+              d={linePath(scale, benchmark)}
               fill="none"
               stroke={BENCHMARK_INK}
               strokeWidth={1.75}
@@ -138,7 +155,7 @@ export function NetWorthChart({ values, benchmark, month }: NetWorthChartProps) 
             />
           )}
           {area && <path d={area} fill={`url(#${fillId})`} />}
-          <path d={linePath(values)} fill="none" stroke={VIOLET} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={linePath(scale, values)} fill="none" stroke={VIOLET} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         </g>
         <motion.circle
           r={4.5}
@@ -146,7 +163,7 @@ export function NetWorthChart({ values, benchmark, month }: NetWorthChartProps) 
           stroke={VIOLET}
           strokeWidth={2.5}
           initial={false}
-          animate={{ cx: lastX, cy: yAt(last) }}
+          animate={{ cx: lastX, cy: yAt(scale, last) }}
           transition={transition}
         />
         {TICKS.map((m) => (
@@ -180,6 +197,7 @@ export function NetWorthChart({ values, benchmark, month }: NetWorthChartProps) 
 // ─── Money panel ─────────────────────────────────────────────────────────────
 
 interface MoneyPanelProps {
+  readonly sc: Scenario;
   readonly snapshot: Snapshot;
   readonly path: readonly Snapshot[];
   readonly benchmark: readonly Snapshot[];
@@ -192,35 +210,42 @@ interface BalanceRow {
   readonly color: string;
 }
 
-function balanceRows(s: Snapshot): BalanceRow[] {
+function balanceRows(sc: Scenario, s: Snapshot): BalanceRow[] {
   const next = Math.min(12, s.month + 1);
-  const repair: BalanceRow[] =
+  const surprise: BalanceRow[] =
     s.emergencyDebt > DUST
-      ? [{ label: "Repair on the card", note: `${cardApr(next)}% APR`, value: -s.emergencyDebt, color: BUCKET_COLOR.card }]
+      ? [
+          {
+            label: `${sc.billLabel} on the card`,
+            note: `${cardApr(sc, next)}% APR`,
+            value: -s.emergencyDebt,
+            color: BUCKET_COLOR.card,
+          },
+        ]
       : [];
   return [
     { label: "Current account", note: "0%", value: s.cash, color: BUCKET_COLOR.cash },
-    { label: "High-yield savings", note: `${savingsRate(next)}%`, value: s.savings, color: BUCKET_COLOR.savings },
+    { label: "High-yield savings", note: `${savingsRate(sc, next)}%`, value: s.savings, color: BUCKET_COLOR.savings },
     {
       label: "Index fund",
-      note: s.month > 0 ? `${formatSignedPct(fundPrice(s.month) - 1)} since Jan` : "Shares",
+      note: s.month > 0 ? `${formatSignedPct(fundPrice(sc, s.month) - 1)} since Jan` : "Shares",
       value: s.fund,
       color: BUCKET_COLOR.fund,
     },
     {
       label: "Credit card",
-      note: s.card > DUST ? `${cardApr(next)}% APR` : "Paid off",
+      note: s.card > DUST ? `${cardApr(sc, next)}% APR` : "Paid off",
       value: -s.card,
       color: BUCKET_COLOR.card,
     },
-    ...repair,
+    ...surprise,
   ];
 }
 
 /** Where every dollar sits right now, what it is really worth, and how the year has gone. */
-export function MoneyPanel({ snapshot, path, benchmark }: MoneyPanelProps) {
+export function MoneyPanel({ sc, snapshot, path, benchmark }: MoneyPanelProps) {
   const next = Math.min(12, snapshot.month + 1);
-  const change = snapshot.realNetWorth - START_NET_WORTH;
+  const change = snapshot.realNetWorth - sc.startNetWorth;
   const rising = change >= 0;
 
   return (
@@ -255,6 +280,7 @@ export function MoneyPanel({ snapshot, path, benchmark }: MoneyPanelProps) {
 
       <div className="mt-4">
         <NetWorthChart
+          sc={sc}
           values={path.map((s) => s.realNetWorth)}
           benchmark={benchmark.map((s) => s.realNetWorth)}
           month={snapshot.month}
@@ -262,7 +288,7 @@ export function MoneyPanel({ snapshot, path, benchmark }: MoneyPanelProps) {
       </div>
 
       <dl className="mt-4 divide-y divide-[hsl(240_20%_94%)]">
-        {balanceRows(snapshot).map((row) => (
+        {balanceRows(sc, snapshot).map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
             <dt className="flex min-w-0 items-center gap-2 text-sm" style={{ color: INK }}>
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: row.color }} aria-hidden />
@@ -284,8 +310,8 @@ export function MoneyPanel({ snapshot, path, benchmark }: MoneyPanelProps) {
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {[
-          { label: "Central bank rate", value: `${policyRate(next)}%` },
-          { label: "Inflation, yearly pace", value: `${inflationRate(next).toFixed(1)}%` },
+          { label: "Central bank rate", value: `${policyRate(sc, next)}%` },
+          { label: "Inflation, yearly pace", value: `${inflationRate(sc, next).toFixed(1)}%` },
         ].map((tile) => (
           <div key={tile.label} className="rounded-xl px-3 py-2" style={{ background: SOFT }}>
             <p className="text-[11px] font-semibold" style={{ color: BODY }}>
@@ -304,16 +330,17 @@ export function MoneyPanel({ snapshot, path, benchmark }: MoneyPanelProps) {
 // ─── Year track ──────────────────────────────────────────────────────────────
 
 interface YearTrackProps {
+  readonly title: string;
   readonly month: number;
   readonly label: string;
 }
 
 /** Twelve months across the top; the filled ones have already happened. */
-export function YearTrack({ month, label }: YearTrackProps) {
+export function YearTrack({ title, month, label }: YearTrackProps) {
   return (
     <div className="mb-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h1 className="font-display text-xl font-bold tracking-tight gradient-text">Rate Shock</h1>
+        <h1 className="font-display text-xl font-bold tracking-tight gradient-text">{title}</h1>
         <p className="text-xs font-semibold" style={{ color: BODY }}>
           {label}
         </p>

@@ -1,21 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { CONCEPT_BY_ID } from "@/data/conceptGraph";
 import {
-  BALANCED_PLAN,
-  DO_NOTHING,
   FOCUS_CONCEPT,
-  POT,
-  assess,
+  assess as assessIn,
+  balancedPlan,
+  doNothing,
   isComplete,
-  isValidAllocation,
-  runYear,
+  isValidAllocation as isValidIn,
+  runYear as runYearIn,
   summarizePeriod,
   type CompleteDecisions,
+  type Decisions,
+  type Allocation,
 } from "./model";
+import { CLASSIC_SPEC, createScenario } from "./scenario";
 
+// The first week's year, exactly as it was first reviewed: these numbers were worked out by hand.
+const sc = createScenario(CLASSIC_SPEC);
+const POT = sc.pot;
+const DO_NOTHING = doNothing(sc);
+const BALANCED_PLAN = balancedPlan(sc);
+const runYear = (d: Decisions) => runYearIn(sc, d);
+const assess = (d: CompleteDecisions) => assessIn(sc, d);
+const isValidAllocation = (a: Allocation) => isValidIn(sc, a);
 const finalReal = (d: CompleteDecisions): number => runYear(d).months[12].realNetWorth;
 
-describe("Rate Shock economy", () => {
+describe("Rate Shock economy (first week)", () => {
   it("plays the year only as far as the decisions made so far", () => {
     expect(runYear({}).pending).toBe("allocation");
     expect(runYear({}).months).toHaveLength(1);
@@ -26,6 +36,13 @@ describe("Rate Shock economy", () => {
     expect(runYear(BALANCED_PLAN).months).toHaveLength(13);
     expect(isComplete({ allocation: BALANCED_PLAN.allocation })).toBe(false);
     expect(isComplete(BALANCED_PLAN)).toBe(true);
+  });
+
+  it("keeps the first week's benchmark plans", () => {
+    expect(BALANCED_PLAN.allocation).toEqual({ card: 1200, cash: 0, savings: 600, fund: 1200 });
+    expect(DO_NOTHING.allocation).toEqual({ card: 0, cash: 3000, savings: 0, fund: 0 });
+    expect(sc.dipBuy).toBe(500);
+    expect(sc.chip).toBe(300);
   });
 
   it("matches the hand-computed benchmarks", () => {

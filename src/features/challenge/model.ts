@@ -1,12 +1,14 @@
 /**
- * Rate Shock: the economy behind Econology's public money challenge.
+ * The engine behind Econology's weekly money challenge.
  *
- * One deterministic, illustrative year (not a forecast): inflation runs hot,
- * the central bank raises its rate twice, share prices slide and recover, and
- * a bill arrives that nobody planned for. Every number a visitor sees is
- * computed here from their own decisions, so consequences really change with
- * each choice. Nothing in this module leaves the browser.
+ * Each week plays one deterministic, illustrative year (not a forecast), described by a Scenario:
+ * how interest rates, prices and shares move, and what surprise cost arrives in September. Every
+ * number a visitor sees is computed here from that year and their own decisions, so consequences
+ * really change with each choice. Nothing in this module leaves the browser.
  */
+import type { Scenario } from "./scenario";
+
+export type { Scenario } from "./scenario";
 
 export type Bucket = "card" | "cash" | "savings" | "fund";
 export type Allocation = Readonly<Record<Bucket, number>>;
@@ -23,12 +25,6 @@ export interface Decisions {
 export type DecisionKey = keyof Decisions;
 export type CompleteDecisions = Required<Decisions>;
 
-export const POT = 3000;
-export const CARD_START = 1200;
-export const CHIP = 300;
-export const DIP_BUY = 500;
-export const EMERGENCY_BILL = 600;
-export const START_NET_WORTH = POT - CARD_START;
 /** Below this many dollars a balance counts as empty (floating-point dust). */
 export const DUST = 0.005;
 
@@ -46,12 +42,6 @@ export const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ] as const;
 
-/** Central bank rate (%) in force during months 1 to 12. */
-const POLICY_RATE = [4, 4, 4, 5, 5, 5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5] as const;
-/** Monthly rise in prices: about 6.2% a year, cooling to 3% after June. */
-const INFLATION = [0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.0025, 0.0025, 0.0025, 0.0025, 0.0025, 0.0025] as const;
-/** Monthly return of a broad index fund: a rate-driven slide, then a recovery. */
-const FUND_RETURN = [0.01, 0.01, -0.01, -0.04, -0.05, -0.06, 0.04, 0.04, 0.035, 0.035, 0.04, 0.03] as const;
 /** High-yield savings pays the policy rate minus this spread (percentage points). */
 const SAVINGS_SPREAD = 0.5;
 /** The card's APR is the policy rate plus this spread (percentage points). */
@@ -60,19 +50,19 @@ const CARD_SPREAD = 17;
 const monthIndex = (month: number): number => Math.min(11, Math.max(0, month - 1));
 
 /** Rates (%) in force during `month` (1 to 12); month 0 reads January's. */
-export const policyRate = (month: number): number => POLICY_RATE[monthIndex(month)];
-export const savingsRate = (month: number): number => policyRate(month) - SAVINGS_SPREAD;
-export const cardApr = (month: number): number => policyRate(month) + CARD_SPREAD;
+export const policyRate = (sc: Scenario, month: number): number => sc.policy[monthIndex(month)];
+export const savingsRate = (sc: Scenario, month: number): number => policyRate(sc, month) - SAVINGS_SPREAD;
+export const cardApr = (sc: Scenario, month: number): number => policyRate(sc, month) + CARD_SPREAD;
 /** Annualized inflation (%) during `month`. */
-export const inflationRate = (month: number): number =>
-  (Math.pow(1 + INFLATION[monthIndex(month)], 12) - 1) * 100;
+export const inflationRate = (sc: Scenario, month: number): number =>
+  (Math.pow(1 + sc.inflation[monthIndex(month)], 12) - 1) * 100;
 /** Fund price at the end of `month`, relative to 1 January (1 = unchanged). */
-export const fundPrice = (month: number): number =>
-  FUND_RETURN.slice(0, Math.max(0, month)).reduce((price, r) => price * (1 + r), 1);
+export const fundPrice = (sc: Scenario, month: number): number =>
+  sc.fundReturns.slice(0, Math.max(0, month)).reduce((price, r) => price * (1 + r), 1);
 /** Growth of $1 left in high-yield savings from the end of `from` to the end of `to`. */
-export const savingsGrowth = (from: number, to: number): number => {
+export const savingsGrowth = (sc: Scenario, from: number, to: number): number => {
   let growth = 1;
-  for (let m = from + 1; m <= to; m += 1) growth *= 1 + savingsRate(m) / 1200;
+  for (let m = from + 1; m <= to; m += 1) growth *= 1 + savingsRate(sc, m) / 1200;
   return growth;
 };
 
@@ -84,7 +74,7 @@ export interface Snapshot {
   readonly fundUnits: number;
   /** What is left of the original card balance, with interest. */
   readonly card: number;
-  /** The surprise bill, if it went on the card, with interest. */
+  /** The surprise cost, if it went on the card, with interest. */
   readonly emergencyDebt: number;
   /** Price level, 100 on 1 January. */
   readonly cpi: number;
@@ -137,10 +127,10 @@ interface State {
   readonly cashLossReal: number;
 }
 
-const INITIAL: State = {
-  cash: POT, savings: 0, units: 0, price: 1, card: CARD_START, emergencyDebt: 0, cpi: 100,
+const initialState = (sc: Scenario): State => ({
+  cash: sc.pot, savings: 0, units: 0, price: 1, card: sc.cardStart, emergencyDebt: 0, cpi: 100,
   savingsInterest: 0, cardInterest: 0, fundGain: 0, cashLossReal: 0,
-};
+});
 
 function toSnapshot(s: State, month: number): Snapshot {
   const fund = s.units * s.price;
@@ -153,21 +143,22 @@ function toSnapshot(s: State, month: number): Snapshot {
   };
 }
 
-function advance(s: State, month: number): State {
+function advance(sc: Scenario, s: State, month: number): State {
   const i = month - 1;
-  const savingsEarned = (s.savings * savingsRate(month)) / 1200;
-  const cardMonthly = cardApr(month) / 1200;
-  const cpi = s.cpi * (1 + INFLATION[i]);
+  const savingsEarned = (s.savings * savingsRate(sc, month)) / 1200;
+  const cardMonthly = cardApr(sc, month) / 1200;
+  const cpi = s.cpi * (1 + sc.inflation[i]);
+  const fundReturn = sc.fundReturns[i];
   return {
     ...s,
     savings: s.savings + savingsEarned,
     card: s.card * (1 + cardMonthly),
     emergencyDebt: s.emergencyDebt * (1 + cardMonthly),
-    price: s.price * (1 + FUND_RETURN[i]),
+    price: s.price * (1 + fundReturn),
     cpi,
     savingsInterest: s.savingsInterest + savingsEarned,
     cardInterest: s.cardInterest + (s.card + s.emergencyDebt) * cardMonthly,
-    fundGain: s.fundGain + s.units * s.price * FUND_RETURN[i],
+    fundGain: s.fundGain + s.units * s.price * fundReturn,
     cashLossReal: s.cashLossReal + s.cash * (100 / s.cpi - 100 / cpi),
   };
 }
@@ -181,12 +172,12 @@ function spendLiquid(s: State, amount: number): State {
   return { ...s, cash: s.cash - fromCash, savings: s.savings - fromSavings };
 }
 
-export function isValidAllocation(a: Allocation): boolean {
+export function isValidAllocation(sc: Scenario, a: Allocation): boolean {
   const values = [a.card, a.cash, a.savings, a.fund];
   return (
-    values.every((v) => Number.isFinite(v) && v >= 0 && v % CHIP === 0) &&
-    values.reduce((total, v) => total + v, 0) === POT &&
-    a.card <= CARD_START
+    values.every((v) => Number.isFinite(v) && v >= 0 && v % sc.chip === 0) &&
+    values.reduce((total, v) => total + v, 0) === sc.pot &&
+    a.card <= sc.cardStart
   );
 }
 
@@ -209,11 +200,13 @@ function sellAll(s: State, month: number, reason: Sale["reason"]): Outcome {
   };
 }
 
-function applyAllocation(s: State, a: Allocation): Outcome {
-  if (!isValidAllocation(a)) throw new Error("Allocation must split $3,000 in $300 steps.");
+function applyAllocation(sc: Scenario, s: State, a: Allocation): Outcome {
+  if (!isValidAllocation(sc, a)) {
+    throw new Error(`Allocation must split ${formatMoney(sc.pot)} in ${formatMoney(sc.chip)} steps.`);
+  }
   return {
     ...NOTHING_ELSE,
-    state: { ...s, cash: a.cash, savings: a.savings, units: a.fund / s.price, card: CARD_START - a.card },
+    state: { ...s, cash: a.cash, savings: a.savings, units: a.fund / s.price, card: sc.cardStart - a.card },
   };
 }
 
@@ -227,26 +220,27 @@ function applyRateMoves(s: State, moves: readonly RateMove[], month: number): Ou
   return moves.includes("sellFund") ? sellAll(state, month, "rate") : { ...NOTHING_ELSE, state };
 }
 
-function applyDip(s: State, choice: DipChoice, month: number): Outcome {
+function applyDip(sc: Scenario, s: State, choice: DipChoice, month: number): Outcome {
   if (choice === "sell") return sellAll(s, month, "dip");
   if (choice === "hold") return { ...NOTHING_ELSE, state: s };
-  const bought = Math.min(DIP_BUY, liquid(s));
+  const bought = Math.min(sc.dipBuy, liquid(s));
   const spent = spendLiquid(s, bought);
   return { ...NOTHING_ELSE, state: { ...spent, units: spent.units + bought / s.price }, bought };
 }
 
-function applyEmergency(s: State, source: EmergencySource, month: number): Outcome {
+function applyEmergency(sc: Scenario, s: State, source: EmergencySource, month: number): Outcome {
+  const bill = sc.bill;
   if (source === "card") {
     return {
       ...NOTHING_ELSE,
-      state: { ...s, emergencyDebt: s.emergencyDebt + EMERGENCY_BILL },
-      payment: { fromLiquid: 0, fromFund: 0, onCard: EMERGENCY_BILL },
+      state: { ...s, emergencyDebt: s.emergencyDebt + bill },
+      payment: { fromLiquid: 0, fromFund: 0, onCard: bill },
     };
   }
   if (source === "savings") {
     // Whatever cash and savings cannot cover lands on the card.
-    const fromLiquid = Math.min(EMERGENCY_BILL, liquid(s));
-    const onCard = EMERGENCY_BILL - fromLiquid;
+    const fromLiquid = Math.min(bill, liquid(s));
+    const onCard = bill - fromLiquid;
     return {
       ...NOTHING_ELSE,
       state: { ...spendLiquid(s, fromLiquid), emergencyDebt: s.emergencyDebt + onCard },
@@ -254,10 +248,10 @@ function applyEmergency(s: State, source: EmergencySource, month: number): Outco
     };
   }
   const fundValue = s.units * s.price;
-  const fromFund = Math.min(EMERGENCY_BILL, fundValue);
+  const fromFund = Math.min(bill, fundValue);
   // Selling the whole fund must leave exactly zero units, not floating-point dust.
   const unitsSold = fromFund >= fundValue ? s.units : fromFund / s.price;
-  const onCard = EMERGENCY_BILL - fromFund;
+  const onCard = bill - fromFund;
   return {
     state: { ...s, units: s.units - unitsSold, emergencyDebt: s.emergencyDebt + onCard },
     sales: fromFund > 0 ? [{ month, units: unitsSold, proceeds: fromFund, reason: "emergency" }] : [],
@@ -266,16 +260,16 @@ function applyEmergency(s: State, source: EmergencySource, month: number): Outco
   };
 }
 
-function applyDecision(s: State, key: DecisionKey, d: Decisions, month: number): Outcome | null {
+function applyDecision(sc: Scenario, s: State, key: DecisionKey, d: Decisions, month: number): Outcome | null {
   switch (key) {
     case "allocation":
-      return d.allocation ? applyAllocation(s, d.allocation) : null;
+      return d.allocation ? applyAllocation(sc, s, d.allocation) : null;
     case "rateMoves":
       return d.rateMoves ? applyRateMoves(s, d.rateMoves, month) : null;
     case "dip":
-      return d.dip ? applyDip(s, d.dip, month) : null;
+      return d.dip ? applyDip(sc, s, d.dip, month) : null;
     case "emergency":
-      return d.emergency ? applyEmergency(s, d.emergency, month) : null;
+      return d.emergency ? applyEmergency(sc, s, d.emergency, month) : null;
     default:
       return null;
   }
@@ -285,8 +279,8 @@ function applyDecision(s: State, key: DecisionKey, d: Decisions, month: number):
  * Play the year forward with the decisions made so far. It stops at the first
  * decision still missing, so the page can show that moment's real balances.
  */
-export function runYear(decisions: Decisions): Trace {
-  let state = INITIAL;
+export function runYear(sc: Scenario, decisions: Decisions): Trace {
+  let state = initialState(sc);
   const months: Snapshot[] = [];
   const beforeDecision: Partial<Record<DecisionKey, Snapshot>> = {};
   const sales: Sale[] = [];
@@ -294,11 +288,11 @@ export function runYear(decisions: Decisions): Trace {
   let emergency: EmergencyPayment | null = null;
 
   for (let month = 0; month <= 12; month += 1) {
-    if (month > 0) state = advance(state, month);
+    if (month > 0) state = advance(sc, state, month);
     const key = DECISION_ORDER.find((k) => CHECKPOINT[k] === month);
     if (key) {
       beforeDecision[key] = toSnapshot(state, month);
-      const outcome = applyDecision(state, key, decisions, month);
+      const outcome = applyDecision(sc, state, key, decisions, month);
       if (!outcome) {
         months.push(toSnapshot(state, month));
         return { months, beforeDecision, pending: key, sales, dipBought, emergency };
@@ -358,21 +352,24 @@ export function summarizePeriod(trace: Trace, from: number, to: number): PeriodS
 
 // ─── Benchmarks and assessment ───────────────────────────────────────────────
 
-/** Leave the $3,000 where it is and change nothing all year. */
-export const DO_NOTHING: CompleteDecisions = {
-  allocation: { card: 0, cash: POT, savings: 0, fund: 0 },
+/** Leave the money where it is and change nothing all year. */
+export const doNothing = (sc: Scenario): CompleteDecisions => ({
+  allocation: { card: 0, cash: sc.pot, savings: 0, fund: 0 },
   rateMoves: [],
   dip: "hold",
   emergency: "savings",
-};
+});
 
-/** Clear the card, keep one bill's worth in savings, invest the rest and hold. */
-export const BALANCED_PLAN: CompleteDecisions = {
-  allocation: { card: CARD_START, cash: 0, savings: 600, fund: 1200 },
-  rateMoves: [],
-  dip: "hold",
-  emergency: "savings",
-};
+/** Clear the card, keep enough in savings for the surprise cost, invest the rest and hold. */
+export function balancedPlan(sc: Scenario): CompleteDecisions {
+  const savings = Math.ceil(sc.bill / sc.chip) * sc.chip;
+  return {
+    allocation: { card: sc.cardStart, cash: 0, savings, fund: sc.pot - sc.cardStart - savings },
+    rateMoves: [],
+    dip: "hold",
+    emergency: "savings",
+  };
+}
 
 export type Mistake = "debt" | "cash" | "panic" | "cushion";
 export type LessonFocus = Mistake | "rates";
@@ -392,21 +389,14 @@ const MISTAKE_PRIORITY: readonly Mistake[] = ["debt", "panic", "cushion", "cash"
 
 export type PersonaId = "early-exit" | "card-carrier" | "cash-keeper" | "thin-cushion" | "contrarian" | "steady-hand";
 
-export const PERSONAS: Readonly<Record<PersonaId, { readonly title: string; readonly line: string }>> = {
-  "early-exit": { title: "The Early Exit", line: "You sold out of shares during the slide, so the rebound happened without you." },
-  "card-carrier": { title: "The Card Carrier", line: "Your card balance kept charging over 20% a year in the background." },
-  "cash-keeper": { title: "The Cash Keeper", line: "Your money stayed safe but idle while prices kept rising." },
-  "thin-cushion": { title: "The Thin Cushion", line: "When the $600 bill arrived, it went on the card or forced a sale instead of coming from savings." },
-  contrarian: { title: "The Contrarian", line: "You bought while prices were low and held on through the slide." },
-  "steady-hand": { title: "The Steady Hand", line: "You cleared the card, kept a cushion and held on through the slide." },
+export const PERSONA_TITLE: Readonly<Record<PersonaId, string>> = {
+  "early-exit": "The Early Exit",
+  "card-carrier": "The Card Carrier",
+  "cash-keeper": "The Cash Keeper",
+  "thin-cushion": "The Thin Cushion",
+  contrarian: "The Contrarian",
+  "steady-hand": "The Steady Hand",
 };
-
-export interface Insight {
-  readonly id: "prices" | "rates" | "markets" | "bill";
-  readonly tone: "good" | "cost" | "neutral";
-  readonly title: string;
-  readonly body: string;
-}
 
 export interface Assessment {
   readonly trace: Trace;
@@ -418,14 +408,13 @@ export interface Assessment {
   readonly conceptId: string;
   readonly alsoWorth: readonly string[];
   readonly persona: PersonaId;
-  readonly insights: readonly Insight[];
 }
 
-const finalReal = (d: Decisions): number => runYear(d).months[12].realNetWorth;
+const finalReal = (sc: Scenario, d: Decisions): number => runYear(sc, d).months[12].realNetWorth;
 
 /** What paying the card off in full on 1 January would have been worth. */
-function debtCost(d: CompleteDecisions, actual: number): number {
-  const need = CARD_START - d.allocation.card;
+function debtCost(sc: Scenario, d: CompleteDecisions, actual: number): number {
+  const need = sc.cardStart - d.allocation.card;
   if (need <= 0) return 0;
   const fromCash = Math.min(d.allocation.cash, need);
   const fromSavings = Math.min(d.allocation.savings, need - fromCash);
@@ -433,57 +422,84 @@ function debtCost(d: CompleteDecisions, actual: number): number {
   const fixed: CompleteDecisions = {
     ...d,
     allocation: {
-      card: CARD_START,
+      card: sc.cardStart,
       cash: d.allocation.cash - fromCash,
       savings: d.allocation.savings - fromSavings,
       fund: d.allocation.fund - fromFund,
     },
   };
-  return Math.max(0, finalReal(fixed) - actual);
+  return Math.max(0, finalReal(sc, fixed) - actual);
 }
 
 /** What moving idle current-account cash into high-yield savings would have been worth. */
-function cashCost(d: CompleteDecisions, actual: number): number {
+function cashCost(sc: Scenario, d: CompleteDecisions, actual: number): number {
   if (d.allocation.cash <= 0) return 0;
   const fixed: CompleteDecisions = {
     ...d,
     allocation: { ...d.allocation, cash: 0, savings: d.allocation.savings + d.allocation.cash },
     rateMoves: d.rateMoves.includes("cashToSavings") ? d.rateMoves : [...d.rateMoves, "cashToSavings"],
   };
-  return Math.max(0, finalReal(fixed) - actual);
+  return Math.max(0, finalReal(sc, fixed) - actual);
 }
 
-/** What holding the fund instead of selling during the slide would have been worth. */
-function panicCost(d: CompleteDecisions, actual: number): number {
+/** What holding the fund instead of selling during the fall would have been worth. */
+function panicCost(sc: Scenario, d: CompleteDecisions, actual: number): number {
   if (!d.rateMoves.includes("sellFund") && d.dip !== "sell") return 0;
   const fixed: CompleteDecisions = {
     ...d,
     rateMoves: d.rateMoves.filter((m) => m !== "sellFund"),
     dip: d.dip === "sell" ? "hold" : d.dip,
   };
-  return Math.max(0, finalReal(fixed) - actual);
+  return Math.max(0, finalReal(sc, fixed) - actual);
 }
 
-/** Extra cost of the bill compared with paying it from savings. */
-function cushionCost(trace: Trace): number {
+/** Extra cost of the surprise compared with paying it from savings. */
+function cushionCost(sc: Scenario, trace: Trace): number {
   const payment = trace.emergency;
   if (!payment) return 0;
   const end = trace.months[12];
   const cardInterest = end.emergencyDebt - payment.onCard;
   const sale = trace.sales.find((s) => s.reason === "emergency");
-  const upsideLost = sale ? sale.units * fundPrice(12) - sale.proceeds : 0;
-  const forgone = (payment.onCard + payment.fromFund) * (savingsGrowth(CHECKPOINT.emergency, 12) - 1);
+  const upsideLost = sale ? sale.units * fundPrice(sc, 12) - sale.proceeds : 0;
+  const forgone = (payment.onCard + payment.fromFund) * (savingsGrowth(sc, CHECKPOINT.emergency, 12) - 1);
   return Math.max(0, ((cardInterest + upsideLost - forgone) * 100) / end.cpi);
 }
 
-function personaFor(d: CompleteDecisions, trace: Trace): PersonaId {
+function personaFor(sc: Scenario, d: CompleteDecisions, trace: Trace): PersonaId {
   if (trace.sales.some((s) => s.reason !== "emergency")) return "early-exit";
   if (trace.months[CHECKPOINT.rateMoves].card > DUST) return "card-carrier";
-  if (d.allocation.cash >= POT / 2 && !d.rateMoves.includes("cashToSavings")) return "cash-keeper";
-  if (trace.emergency && trace.emergency.fromLiquid < EMERGENCY_BILL - DUST) return "thin-cushion";
+  if (d.allocation.cash >= sc.pot / 2 && !d.rateMoves.includes("cashToSavings")) return "cash-keeper";
+  if (trace.emergency && trace.emergency.fromLiquid < sc.bill - DUST) return "thin-cushion";
   if (trace.dipBought > 0) return "contrarian";
   return "steady-hand";
 }
+
+/** Score a finished year against the same economy's benchmarks. */
+export function assess(sc: Scenario, decisions: CompleteDecisions): Assessment {
+  const trace = runYear(sc, decisions);
+  const actual = trace.months[12].realNetWorth;
+  const costs: Record<Mistake, number> = {
+    debt: debtCost(sc, decisions, actual),
+    cash: cashCost(sc, decisions, actual),
+    panic: panicCost(sc, decisions, actual),
+    cushion: cushionCost(sc, trace),
+  };
+  const ranked = MISTAKE_PRIORITY.filter((m) => costs[m] >= MIN_COST).sort((a, b) => costs[b] - costs[a]);
+  const focus: LessonFocus = ranked[0] ?? "rates";
+  return {
+    trace,
+    finalReal: actual,
+    doNothingReal: finalReal(sc, doNothing(sc)),
+    balancedReal: finalReal(sc, balancedPlan(sc)),
+    costs,
+    focus,
+    conceptId: FOCUS_CONCEPT[focus],
+    alsoWorth: ranked.slice(1, 3).map((m) => FOCUS_CONCEPT[m]),
+    persona: personaFor(sc, decisions, trace),
+  };
+}
+
+// ─── Formatting ──────────────────────────────────────────────────────────────
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
@@ -514,110 +530,4 @@ export function dateLabel(month: number): string {
   if (month <= 0) return "1 January";
   if (month >= 12) return "31 December";
   return `1 ${MONTHS[month]}`;
-}
-
-function buildInsights(trace: Trace, costs: Record<Mistake, number>): Insight[] {
-  const end = trace.months[12];
-  const prices: Insight = end.cashLossReal > 5
-    ? { id: "prices", tone: "cost", title: `Prices rose ${(end.cpi - 100).toFixed(1)}%`, body: `Money left in your 0% current account lost ${formatMoney(end.cashLossReal)} of buying power.` }
-    : { id: "prices", tone: "good", title: `Prices rose ${(end.cpi - 100).toFixed(1)}%`, body: "None of your money sat idle at 0%, so inflation had less to take." };
-
-  const cardPaid = end.cardInterest > 0.5;
-  const rates: Insight = {
-    id: "rates",
-    tone: end.cardInterest > end.savingsInterest ? "cost" : "good",
-    title: `Rates went from ${policyRate(1)}% to ${policyRate(12)}%`,
-    body: `Your savings earned ${formatMoney(end.savingsInterest)}${cardPaid ? ` while card interest cost you ${formatMoney(end.cardInterest)}.` : " and you paid no card interest."}`,
-  };
-
-  const everInvested = trace.months.some((m) => m.fund > DUST) || trace.sales.length > 0;
-  const panicSale = trace.sales.find((s) => s.reason !== "emergency");
-  let markets: Insight;
-  if (!everInvested) {
-    markets = { id: "markets", tone: "neutral", title: "Stocks fell 15%, then recovered", body: "You stayed out of the fund, so you missed both the slide and the rebound." };
-  } else if (panicSale) {
-    markets = { id: "markets", tone: "cost", title: `You sold at the end of ${MONTHS[panicSale.month - 1]}`, body: `Holding on would have left you about ${formatMoney(costs.panic)} better off by December, once prices recovered.` };
-  } else {
-    markets = {
-      id: "markets",
-      tone: end.fundGain >= 0 ? "good" : "cost",
-      title: `Your fund ${end.fundGain >= 0 ? "gained" : "lost"} ${formatMoney(Math.abs(end.fundGain))}`,
-      body: trace.dipBought > 0
-        ? `Buying ${formatMoney(trace.dipBought)} more near the low paid off as prices recovered.`
-        : "You held through the slide, so you were still invested for the rebound.",
-    };
-  }
-
-  const payment = trace.emergency;
-  let bill: Insight = { id: "bill", tone: "good", title: "Your cushion covered the bill", body: "The $600 repair came out of cash and savings, so it cost nothing extra." };
-  if (payment && payment.onCard > DUST) {
-    bill = { id: "bill", tone: "cost", title: "The bill went on the card", body: `At ${cardApr(CHECKPOINT.emergency + 1)}% a year, the ${formatMoney(payment.onCard)} on the card grew to ${formatMoney(end.emergencyDebt)} by December.` };
-  } else if (payment && payment.fromFund > DUST) {
-    bill = { id: "bill", tone: "cost", title: "You sold fund units to pay it", body: `Selling near the low cost about ${formatMoney(costs.cushion)} of the rebound, compared with paying from savings.` };
-  }
-  return [prices, rates, markets, bill];
-}
-
-/** Score a finished year against the same economy's benchmarks. */
-export function assess(decisions: CompleteDecisions): Assessment {
-  const trace = runYear(decisions);
-  const actual = trace.months[12].realNetWorth;
-  const costs: Record<Mistake, number> = {
-    debt: debtCost(decisions, actual),
-    cash: cashCost(decisions, actual),
-    panic: panicCost(decisions, actual),
-    cushion: cushionCost(trace),
-  };
-  const ranked = MISTAKE_PRIORITY.filter((m) => costs[m] >= MIN_COST).sort((a, b) => costs[b] - costs[a]);
-  const focus: LessonFocus = ranked[0] ?? "rates";
-  return {
-    trace,
-    finalReal: actual,
-    doNothingReal: finalReal(DO_NOTHING),
-    balancedReal: finalReal(BALANCED_PLAN),
-    costs,
-    focus,
-    conceptId: FOCUS_CONCEPT[focus],
-    alsoWorth: ranked.slice(1, 3).map((m) => FOCUS_CONCEPT[m]),
-    persona: personaFor(decisions, trace),
-    insights: buildInsights(trace, costs),
-  };
-}
-
-/** Why this lesson, in the visitor's own numbers. */
-export function focusReason(focus: LessonFocus, costs: Readonly<Record<Mistake, number>>): string {
-  switch (focus) {
-    case "debt":
-      return `Your card balance, charging ${cardApr(1)}% to ${cardApr(12)}% a year, cost you about ${formatMoney(costs.debt)} more than clearing it in January.`;
-    case "cash":
-      return `Leaving money at 0% cost you about ${formatMoney(costs.cash)} that a high-yield account would have paid.`;
-    case "panic":
-      return `Selling during the slide cost you about ${formatMoney(costs.panic)} of the recovery.`;
-    case "cushion":
-      return `Paying the bill without a cushion cost you about ${formatMoney(costs.cushion)} extra.`;
-    default:
-      return "You avoided the costly mistakes. Next, see how one central bank rate moves savings, loans and share prices at once.";
-  }
-}
-
-/** How the visitor's year compares with the two benchmarks. */
-export function verdictLine(a: Assessment): string {
-  const vsBalanced = a.finalReal - a.balancedReal;
-  const vsNothing = a.finalReal - a.doNothingReal;
-  if (vsBalanced > 5) return `You beat the balanced plan by ${formatMoney(vsBalanced)}.`;
-  if (vsBalanced >= -5) return "You matched the balanced plan.";
-  if (vsNothing > 5) return `${formatMoney(vsNothing)} better than changing nothing, and ${formatMoney(-vsBalanced)} behind the balanced plan.`;
-  if (vsNothing >= -5) return `About the same as changing nothing, and ${formatMoney(-vsBalanced)} behind the balanced plan.`;
-  return `Changing nothing would have left you ${formatMoney(-vsNothing)} better off.`;
-}
-
-/** Text for the share sheet. The visitor decides whether to send it. */
-export function shareMessage(a: Assessment): string {
-  return `I played Rate Shock on Econology: a year of rising rates, a share-price slide and a $600 surprise bill. I finished as ${PERSONAS[a.persona].title}, with ${formatMoney(a.finalReal)} in real terms. Can you do better?`;
-}
-
-/** The first `count` sentences of a lesson summary, for a preview. */
-export function excerpt(text: string, count = 2): string {
-  const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
-  return sentences.slice(0, count).join("").trim();
 }

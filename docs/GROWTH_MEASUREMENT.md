@@ -3,7 +3,9 @@ Use the existing `product_events` stream. Approved source labels: linkedin, side
 
 Example: /challenge?utm_source=nust&utm_campaign=challenge_launch (old `/money-challenge.html` links redirect there and keep their query).
 
-The challenge ("Rate Shock") sends anonymous finishers to `/signup?next=/lesson/<concept>` for the lesson its assessment picked, so a new account lands in a real lesson; completing it is counted by the existing `first_lesson_completed` and `lesson_progress` measures, never by challenge events.
+The weekly challenge (a new illustrative year every Monday, 00:00 UTC) sends anonymous finishers to `/signup?next=/lesson/<concept>` for the lesson its assessment picked, so a new account lands in a real lesson; completing it is counted by the existing `first_lesson_completed` and `lesson_progress` measures, never by challenge events.
+
+Challenge events carry no week or theme property: the week is read from when an event was recorded (a shared link to an earlier week is the exception), so outcomes can be compared week by week without sending anything new.
 
 Both the current product stream and legacy analytics are disabled outside the official public domains (www.econology.app and econology.app); preview and local browsing therefore do not add production events. Never create real test accounts or save real lesson records in preview.
 

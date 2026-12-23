@@ -11,13 +11,12 @@ import { MoneyPanel, YearTrack } from "@/features/challenge/ChallengeVisuals";
 import {
   CHECKPOINT,
   DECISION_ORDER,
-  DO_NOTHING,
-  POT,
   assess,
   dateLabel,
+  doNothing,
+  formatMoney,
   isComplete,
   runYear,
-  shareMessage,
   stateAt,
   summarizePeriod,
   type Allocation,
@@ -26,14 +25,16 @@ import {
   type DipChoice,
   type EmergencySource,
   type RateMove,
+  type Scenario,
 } from "@/features/challenge/model";
+import { weeklyScenario } from "@/features/challenge/scenario";
+import { shareMessage } from "@/features/challenge/story";
 import { MUTED, PAGE, STEP_HEADING_ID } from "@/features/challenge/theme";
+import { daysUntilNextWeek, resolveWeek, type ChallengeWeek } from "@/features/challenge/week";
 
 /** Visitors who arrive without a campaign link still count as challenge-sourced. */
 const DEFAULT_CAMPAIGN = "?utm_source=money_challenge&utm_campaign=challenge_launch";
 const SHARE_QUERY = "?utm_source=friend_share&utm_medium=referral&utm_campaign=challenge_launch";
-const START_ALLOCATION: Allocation = { card: 0, cash: POT, savings: 0, fund: 0 };
-const BENCHMARK = runYear(DO_NOTHING);
 
 type Stage =
   | { readonly kind: "intro" }
@@ -47,7 +48,12 @@ interface Drafts {
   readonly emergency: EmergencySource | null;
 }
 
-const EMPTY_DRAFTS: Drafts = { allocation: START_ALLOCATION, rateMoves: [], dip: null, emergency: null };
+const emptyDrafts = (sc: Scenario): Drafts => ({
+  allocation: { card: 0, cash: sc.pot, savings: 0, fund: 0 },
+  rateMoves: [],
+  dip: null,
+  emergency: null,
+});
 
 /** The decision a stage would commit, or nothing while a choice is still missing. */
 function draftDecision(key: DecisionKey, drafts: Drafts): Decisions {
@@ -65,15 +71,10 @@ function draftDecision(key: DecisionKey, drafts: Drafts): Decisions {
   }
 }
 
+/** This week's year, or the earlier week a shared link names. A new week starts a fresh game. */
 export default function Challenge() {
   const { search } = useLocation();
-  const navigate = useNavigate();
-  const { user, isGuest } = useAuth();
-  const signedIn = Boolean(user) || isGuest;
-  const [stage, setStage] = useState<Stage>({ kind: "intro" });
-  const [decisions, setDecisions] = useState<Decisions>({});
-  const [drafts, setDrafts] = useState<Drafts>(EMPTY_DRAFTS);
-  const [shareStatus, setShareStatus] = useState("");
+  const week = useMemo(() => resolveWeek(search, new Date(), import.meta.env.DEV), [search]);
 
   // Record the visit once and keep the first-touch campaign. Nothing the visitor chooses is sent.
   const viewed = useRef(false);
@@ -83,6 +84,21 @@ export default function Challenge() {
     if (!captureCampaign(search)) captureCampaign(DEFAULT_CAMPAIGN);
     void trackProduct("challenge_viewed");
   }, [search]);
+
+  return <ChallengeYear key={week.start} week={week} />;
+}
+
+function ChallengeYear({ week }: { readonly week: ChallengeWeek }) {
+  const navigate = useNavigate();
+  const { user, isGuest } = useAuth();
+  const signedIn = Boolean(user) || isGuest;
+  const sc = useMemo(() => weeklyScenario(week.index), [week.index]);
+  const benchmarkYear = useMemo(() => runYear(sc, doNothing(sc)), [sc]);
+  const daysLeft = useMemo(() => daysUntilNextWeek(new Date()), []);
+  const [stage, setStage] = useState<Stage>({ kind: "intro" });
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const [drafts, setDrafts] = useState<Drafts>(() => emptyDrafts(sc));
+  const [shareStatus, setShareStatus] = useState("");
 
   // Move keyboard and screen-reader focus to each new stage's heading.
   const stageId = stage.kind === "decide" ? stage.key : stage.kind;
@@ -96,21 +112,23 @@ export default function Challenge() {
   }, [stageId]);
 
   const key = stage.kind === "decide" ? stage.key : null;
-  const committed = useMemo(() => runYear(decisions), [decisions]);
+  const committed = useMemo(() => runYear(sc, decisions), [sc, decisions]);
   const preview = useMemo(
-    () => (key ? runYear({ ...decisions, ...draftDecision(key, drafts) }) : committed),
-    [key, decisions, drafts, committed],
+    () => (key ? runYear(sc, { ...decisions, ...draftDecision(key, drafts) }) : committed),
+    [sc, key, decisions, drafts, committed],
   );
   const assessment = useMemo(
-    () => (stage.kind === "result" && isComplete(decisions) ? assess(decisions) : null),
-    [stage.kind, decisions],
+    () => (stage.kind === "result" && isComplete(decisions) ? assess(sc, decisions) : null),
+    [sc, stage.kind, decisions],
   );
 
   const month = stage.kind === "result" ? 12 : key ? CHECKPOINT[key] : 0;
   const panelTrace = assessment ? assessment.trace : preview;
   const snapshot = panelTrace.months[Math.min(month, panelTrace.months.length - 1)];
   const benchmark =
-    stage.kind === "result" ? BENCHMARK.months : [...BENCHMARK.months.slice(0, month), stateAt(BENCHMARK, month)];
+    stage.kind === "result"
+      ? benchmarkYear.months
+      : [...benchmarkYear.months.slice(0, month), stateAt(benchmarkYear, month)];
   const stepIndex = key ? DECISION_ORDER.indexOf(key) : -1;
   const summary =
     key && stepIndex > 0 ? summarizePeriod(committed, CHECKPOINT[DECISION_ORDER[stepIndex - 1]], CHECKPOINT[key]) : null;
@@ -136,7 +154,7 @@ export default function Challenge() {
 
   const replay = () => {
     setDecisions({});
-    setDrafts(EMPTY_DRAFTS);
+    setDrafts(emptyDrafts(sc));
     setShareStatus("");
     setStage({ kind: "decide", key: "allocation" });
   };
@@ -144,11 +162,12 @@ export default function Challenge() {
   const share = useCallback(async () => {
     if (!assessment) return;
     void trackProduct("challenge_share_clicked");
-    const url = `${window.location.origin}/challenge${SHARE_QUERY}`;
-    const text = shareMessage(assessment);
+    // The friend plays the same week's year, so their result compares with this one.
+    const url = `${window.location.origin}/challenge${SHARE_QUERY}&week=${week.start}`;
+    const text = shareMessage(sc, assessment);
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: "Rate Shock · Econology", text, url });
+        await navigator.share({ title: `${sc.story.title} · Econology`, text, url });
         setShareStatus("");
         return;
       }
@@ -158,7 +177,7 @@ export default function Challenge() {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setShareStatus(`Copy this link to share it: ${url}`);
     }
-  }, [assessment]);
+  }, [assessment, sc, week.start]);
 
   const lessonPath = assessment ? `/lesson/${assessment.conceptId}` : "/learn";
   const lessonHref = signedIn ? lessonPath : `/signup?next=${encodeURIComponent(lessonPath)}`;
@@ -168,10 +187,11 @@ export default function Challenge() {
   };
 
   const renderStep = (): ReactNode => {
-    if (stage.kind === "intro") return <IntroStep onStart={start} />;
+    if (stage.kind === "intro") return <IntroStep sc={sc} week={week} daysLeft={daysLeft} onStart={start} />;
     if (stage.kind === "result") {
       return assessment ? (
         <ChallengeResult
+          sc={sc}
           assessment={assessment}
           lessonHref={lessonHref}
           loginHref={loginHref}
@@ -179,12 +199,16 @@ export default function Challenge() {
           onShare={() => void share()}
           shareStatus={shareStatus}
           onReplay={replay}
+          nextYearNote={
+            week.isCurrent ? `A new year starts ${daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`}.` : null
+          }
         />
       ) : null;
     }
     if (stage.key === "allocation") {
       return (
         <AllocationStep
+          sc={sc}
           value={drafts.allocation}
           onChange={(allocation) => setDrafts((d) => ({ ...d, allocation }))}
           onSubmit={() => commit("allocation")}
@@ -195,6 +219,7 @@ export default function Challenge() {
     if (stage.key === "rateMoves") {
       return (
         <RateMovesStep
+          sc={sc}
           before={before}
           summary={summary}
           value={drafts.rateMoves}
@@ -206,6 +231,7 @@ export default function Challenge() {
     if (stage.key === "dip") {
       return (
         <DipStep
+          sc={sc}
           before={before}
           summary={summary}
           value={drafts.dip}
@@ -216,6 +242,7 @@ export default function Challenge() {
     }
     return (
       <EmergencyStep
+        sc={sc}
         before={before}
         summary={summary}
         value={drafts.emergency}
@@ -231,8 +258,8 @@ export default function Challenge() {
   return (
     <div className="min-h-screen" style={{ background: PAGE }}>
       <Seo
-        title="Rate Shock: the 3-minute money challenge — Econology"
-        description="It's January. You have $3,000 and a $1,200 card bill. Rates rise twice and shares slide. Make four decisions and see what your money is really worth by December. Free, no account needed."
+        title={`${sc.story.title}: this week's money challenge — Econology`}
+        description={`It's January. You have ${formatMoney(sc.pot)} and a ${formatMoney(sc.cardStart)} card bill. ${sc.story.tagline} Make four decisions and see what your money is really worth by December. A new year every Monday. Free, no account needed.`}
         path="/challenge"
         type="website"
       />
@@ -255,13 +282,13 @@ export default function Challenge() {
       </nav>
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-14 sm:px-6">
-        {stage.kind !== "intro" && <YearTrack month={month} label={trackLabel} />}
+        {stage.kind !== "intro" && <YearTrack title={sc.story.title} month={month} label={trackLabel} />}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
           <div key={stageId} className="min-w-0 space-y-5">
             {renderStep()}
           </div>
           <aside aria-label="Your money" className="lg:sticky lg:top-6">
-            <MoneyPanel snapshot={snapshot} path={panelTrace.months.slice(0, month + 1)} benchmark={benchmark} />
+            <MoneyPanel sc={sc} snapshot={snapshot} path={panelTrace.months.slice(0, month + 1)} benchmark={benchmark} />
           </aside>
         </div>
         <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs" style={{ color: MUTED }}>
