@@ -35,6 +35,11 @@ export function safeNextPath(raw: string | null, origin: string = window.locatio
   }
 }
 
+/** Where the link in the confirmation e-mail opens the app: the page asked for, else the placement quiz. */
+export function confirmedEmailUrl(nextPath: string | null, origin: string = window.location.origin): string {
+  return `${origin}${nextPath ?? "/onboarding"}`;
+}
+
 /**
  * A path the way React Router matches it: decoded, lower case and without a trailing slash, so
  * "/Verify-Email/" and "/verify%2Demail" count as the "/verify-email" page they render.

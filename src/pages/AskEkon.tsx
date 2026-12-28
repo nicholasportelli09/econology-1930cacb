@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { defaultProfile, type UserProfile } from "@/types/profile";
 import { supabase } from "@/integrations/supabase/client";
+import { tutorProfile } from "@/lib/tutorProfile";
 import { Seo } from "@/components/Seo";
 import { Disclaimer } from "@/components/Disclaimer";
 import { AIBadge } from "@/components/AIBadge";
@@ -41,7 +42,7 @@ async function streamChat({ messages, profile, accessToken, onDelta, onDone, onE
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
     },
-    body: JSON.stringify({ messages, profile }),
+    body: JSON.stringify({ messages, profile: tutorProfile(profile) }),
   });
 
   if (!resp.ok) {

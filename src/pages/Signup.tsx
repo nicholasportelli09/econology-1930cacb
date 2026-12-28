@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import { safeNextPath } from "@/lib/safeNextPath";
+import { confirmedEmailUrl, safeNextPath } from "@/lib/safeNextPath";
 import logoSrc from "@/assets/econology-logo.png";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -39,14 +39,14 @@ export default function Signup() {
       password,
       options: {
         data: { display_name: name },
-        emailRedirectTo: `${window.location.origin}${nextPath ?? "/"}`,
+        emailRedirectTo: confirmedEmailUrl(nextPath),
       },
     });
     setLoading(false);
     if (error) {
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Check your email", description: "We sent you a 6-digit verification code." });
+      toast({ title: "Check your email", description: "We sent you a link to confirm your address." });
       const next = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
       navigate(`/verify-email?email=${encodeURIComponent(email)}${next}`);
     }

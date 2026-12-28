@@ -7,6 +7,10 @@ import { recordBudgetSim, getGamification } from "@/lib/gamification";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { DollarSign, PiggyBank, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Seo } from "@/components/Seo";
+import { savingsAfter } from "@/lib/savingsGrowth";
+
+const PROJECTION_YEARS = 5;
+const PROJECTION_RATE = 7;
 
 function getProfile(): UserProfile {
   try {
@@ -71,7 +75,9 @@ const BudgetSimulator = () => {
 
   const savingsAmount = Math.round((allocations.savings / 100) * income);
   const yearlySavings = savingsAmount * 12;
-  const fiveYearGrowth = Math.round(savingsAmount * 12 * 5 * 1.07); // ~7% annual return simplified
+  const projectedSavings = Math.round(
+    savingsAfter({ monthly: savingsAmount, years: PROJECTION_YEARS, yearlyRate: PROJECTION_RATE }),
+  );
 
   const initials = profile.name
     ? profile.name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)
@@ -210,12 +216,12 @@ const BudgetSimulator = () => {
                   <p className="text-xs text-muted-foreground">Yearly</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-2xl font-display font-bold text-accent">${fiveYearGrowth.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">5yr (7% return)</p>
+                  <p className="text-2xl font-display font-bold text-accent">${projectedSavings.toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">After {PROJECTION_YEARS} years at {PROJECTION_RATE}%</p>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                * 5-year projection assumes 7% average annual return if invested. Actual results may vary.
+                * The {PROJECTION_YEARS}-year figure assumes the savings are invested every month and earn {PROJECTION_RATE}% a year, compounded monthly. Actual results may vary.
               </p>
             </div>
           </div>
